@@ -13,6 +13,16 @@ on:
         description: Commit resolved from the release tag
         type: string
         required: true
+    secrets:
+      PLIO_MACOS_CERT_P12_BASE64:
+        description: Base64-encoded PKCS#12 (.p12) macOS code-signing certificate for release builds
+        required: false
+      PLIO_MACOS_CERT_PASSWORD:
+        description: Password protecting PLIO_MACOS_CERT_P12_BASE64
+        required: false
+      PLIO_MACOS_SIGNING_IDENTITY:
+        description: Code-signing certificate common name (defaults to Paste Local Development when a cert is provided)
+        required: false
 
 permissions:
   contents: read
@@ -52,6 +62,47 @@ jobs:
             ~/.cargo/registry/index
             ~/.cargo/registry/cache
           key: cargo-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Cargo.lock') }}
+      - name: Import macOS release signing certificate
+        if: inputs.version != ''
+        env:
+          PLIO_MACOS_CERT_P12_BASE64: ${{ secrets.PLIO_MACOS_CERT_P12_BASE64 }}
+          PLIO_MACOS_CERT_PASSWORD: ${{ secrets.PLIO_MACOS_CERT_PASSWORD }}
+          PLIO_MACOS_SIGNING_IDENTITY: ${{ secrets.PLIO_MACOS_SIGNING_IDENTITY }}
+        run: |
+          if [[ -z "$PLIO_MACOS_CERT_P12_BASE64" ]]; then
+            if [[ -n "$PLIO_MACOS_CERT_PASSWORD" || -n "$PLIO_MACOS_SIGNING_IDENTITY" ]]; then
+              echo "PLIO_MACOS_CERT_P12_BASE64 must be set when signing secrets are configured." >&2
+              exit 1
+            fi
+            echo "No macOS release signing certificate configured; using ad-hoc signing."
+            exit 0
+          fi
+
+          identity="${PLIO_MACOS_SIGNING_IDENTITY:-Paste Local Development}"
+          keychain_path="$RUNNER_TEMP/plio-signing.keychain-db"
+          keychain_pass=$(openssl rand -hex 24)
+          cert_path="$RUNNER_TEMP/plio-signing.p12"
+          trap 'rm -f "$cert_path"' EXIT
+
+          printf '%s' "$PLIO_MACOS_CERT_P12_BASE64" | tr -d '[:space:]' | base64 --decode > "$cert_path"
+          security create-keychain -p "$keychain_pass" "$keychain_path"
+          security set-keychain-settings -lut 21600 "$keychain_path"
+          security unlock-keychain -p "$keychain_pass" "$keychain_path"
+          security import "$cert_path" -k "$keychain_path" -P "$PLIO_MACOS_CERT_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$keychain_pass" "$keychain_path" >/dev/null
+          existing_keychains=()
+          while IFS= read -r line; do
+            trimmed="${line#"${line%%[![:space:]]*}"}"
+            trimmed="${trimmed%\"}"
+            trimmed="${trimmed#\"}"
+            [[ -n "$trimmed" ]] && existing_keychains+=("$trimmed")
+          done < <(security list-keychains -d user)
+          security list-keychains -d user -s "$keychain_path" "${existing_keychains[@]}"
+
+          {
+            echo "PLIO_CODESIGN_IDENTITY=$identity"
+            echo "PLIO_CODESIGN_KEYCHAIN=$keychain_path"
+          } >> "$GITHUB_ENV"
       - name: Test, build and verify Plio.app
         run: ./scripts/check.sh --ci
         env:
@@ -59,6 +110,9 @@ jobs:
           PLIO_UPDATE_PUBLIC_KEY: ${{ vars.PLIO_UPDATE_PUBLIC_KEY }}
       - run: ./scripts/build-macos-dmg.sh
       - run: ./scripts/build-macos-zip.sh
+      - name: Clean up temporary signing keychain
+        if: always() && env.PLIO_CODESIGN_KEYCHAIN != ''
+        run: security delete-keychain "$PLIO_CODESIGN_KEYCHAIN" || true
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: inputs.version != ''
         with:

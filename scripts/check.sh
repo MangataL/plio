@@ -82,7 +82,7 @@ fi
 
 if [ "$skip_bundle" -eq 0 ]; then
     echo "==> 5/5 Build & strictly verify dist/Plio.app"
-    if [ "$ci" -eq 1 ]; then
+    if [ "$ci" -eq 1 ] && [ -z "${PLIO_CODESIGN_IDENTITY:-}" ]; then
         ./scripts/build-macos-app.sh --adhoc
     else
         ./scripts/build-macos-app.sh

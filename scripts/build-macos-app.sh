@@ -8,15 +8,36 @@ if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-(beta|rc)\.[0-9]+)?$ ]]; then
     exit 2
 fi
 
-identity='Paste Local Development'
+default_identity='Paste Local Development'
+explicit_identity=0
+identity="$default_identity"
+keychain=${PLIO_CODESIGN_KEYCHAIN:-}
+
+if [[ -n "${PLIO_CODESIGN_IDENTITY:-}" ]]; then
+    identity="$PLIO_CODESIGN_IDENTITY"
+    explicit_identity=1
+fi
+
 case "${1:-}" in
     '') ;;
-    --adhoc) identity=- ;;
+    --adhoc)
+        identity=-
+        keychain=''
+        explicit_identity=0
+        ;;
     *) echo "Usage: $0 [--adhoc]" >&2; exit 2 ;;
 esac
-if [[ "$identity" != - ]] && ! security find-certificate -c "$identity" >/dev/null 2>&1; then
-    echo "No Paste Local Development certificate found. Building with an ad-hoc signature."
-    identity=-
+
+if [[ "$identity" != - ]]; then
+    if [[ "$explicit_identity" -eq 1 ]]; then
+        if [[ -n "$keychain" && ! -f "$keychain" ]]; then
+            echo "Code-signing keychain not found: $keychain" >&2
+            exit 1
+        fi
+    elif ! security find-certificate -c "$identity" >/dev/null 2>&1; then
+        echo "No $identity certificate found. Building with an ad-hoc signature."
+        identity=-
+    fi
 fi
 
 ./scripts/build-macos-ffi.sh
@@ -67,8 +88,15 @@ cat > "$bundle/Info.plist" <<PLIST
 </dict></plist>
 PLIST
 plutil -lint "$bundle/Info.plist"
-codesign --force --sign "$identity" "$staged"
+codesign_args=(--force --sign "$identity")
+if [[ -n "$keychain" && "$identity" != - ]]; then
+    codesign_args+=(--keychain "$keychain")
+fi
+codesign "${codesign_args[@]}" "$staged"
 codesign --verify --strict --verbose "$staged"
+if [[ "$identity" != - ]]; then
+    codesign -d -r- "$staged" 2>&1 | grep -Fq 'certificate leaf'
+fi
 
 # Both directories are on the same volume. A failed swap leaves the installed bundle intact.
 swift - "$staged" dist/Plio.app <<'SWIFT'
