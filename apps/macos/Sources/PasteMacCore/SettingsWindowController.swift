@@ -257,15 +257,16 @@ extension UInt8 {
     private var refreshTask: Task<Void, Never>?
     private var storageRefreshTask: Task<Void, Never>?
     let model: SettingsViewModel
+    var isVisible: Bool { window.isVisible }
 
-    init(model: SettingsViewModel, history: HistoryClearAction) {
+    init(model: SettingsViewModel, history: HistoryClearAction, updater: UpdateManager? = nil) {
         self.model = model
         window = NSWindow()
         super.init()
         window.contentViewController = NSHostingController(rootView: SettingsView(
             model: model, historyAction: history, authorize: { [weak self] in
                 try self?.openAccessibilitySettings()
-            }))
+            }, updater: updater))
         window.delegate = self
         window.title = "Plio 设置"
         window.styleMask = [.titled, .closable, .miniaturizable, .fullSizeContentView]

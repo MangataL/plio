@@ -5,7 +5,7 @@ use paste_core::{
     ImageTextJob, IngestResult, ItemDetail, ItemKind, ItemUpdateCause, MonitorState, PasteError,
     PasteMode, Pinboard, PinboardColor, PlainTextModifier, QueryFilter, QueryScope,
     QuickPasteModifier, RawClipboardSnapshot, RetentionPolicy, RichFormat, RichPayload, Settings,
-    SourceAppSummary, StorageStats,
+    SourceAppSummary, StorageStats, UpdateCheckResult, UpdatePlatform, UpdateRelease,
 };
 use std::path::PathBuf;
 
@@ -373,6 +373,35 @@ struct Settings {
     ignore_transient: bool,
     show_during_screen_sharing: bool,
     ignored_apps_initialized: bool,
+    #[uniffi(default = true)]
+    auto_check_updates: bool,
+    #[uniffi(default = None)]
+    skipped_update_version: Option<String>,
+}
+
+#[uniffi::remote(Enum)]
+enum UpdatePlatform {
+    MacosArm64,
+    WindowsX64,
+}
+
+#[uniffi::remote(Record)]
+struct UpdateRelease {
+    version: String,
+    tag: String,
+    published_at: String,
+    release_url: String,
+    notes: String,
+    asset_name: String,
+    asset_url: String,
+    asset_sha256: String,
+    asset_size: u64,
+}
+
+#[uniffi::remote(Enum)]
+enum UpdateCheckResult {
+    UpToDate,
+    UpdateAvailable { release: UpdateRelease },
 }
 
 #[uniffi::remote(Error)]
@@ -386,4 +415,6 @@ enum PasteError {
     Storage(String),
     Io(std::io::Error),
     UnsupportedSchema(i64),
+    Update(String),
+    UpdateCancelled,
 }

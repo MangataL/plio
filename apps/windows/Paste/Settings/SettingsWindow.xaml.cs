@@ -14,6 +14,8 @@ internal partial class SettingsWindow : Window
     private long statsVersion;
     private Button? recorder;
     private Gesture recording;
+    private TextBlock? updateSubtitleText;
+    private Button? updateActionButton;
     private readonly DispatcherTimer statsTimer = new() { Interval = TimeSpan.FromMilliseconds(550) };
 
     public SettingsWindow(DesktopHost host)
@@ -50,12 +52,14 @@ internal partial class SettingsWindow : Window
         ((RadioButton)Nav.Children[0]).IsChecked = true;
         statsTimer.Tick += (_, _) => { statsTimer.Stop(); RefreshStats(); };
         host.HistoryChanged += QueueStats;
+        host.Updater.Changed += RefreshUpdateSection;
         Deactivated += (_, _) => CancelRecording();
         Closed += (_, _) =>
         {
             closed = true;
             statsTimer.Stop();
             host.HistoryChanged -= QueueStats;
+            host.Updater.Changed -= RefreshUpdateSection;
             CancelRecording();
         };
         RefreshStats();
@@ -64,6 +68,42 @@ internal partial class SettingsWindow : Window
     private void QueueStats()
     {
         if (!statsTimer.IsEnabled) statsTimer.Start();
+    }
+
+    private void RefreshUpdateSection()
+    {
+        if (closed || section != 0 || updateSubtitleText == null || updateActionButton == null) return;
+        ApplyUpdateRowState(updateSubtitleText, updateActionButton);
+    }
+
+    private void ApplyUpdateRowState(TextBlock subtitle, Button action)
+    {
+        var updater = host.Updater;
+        subtitle.Text = updater.Phase switch
+        {
+            UpdatePhase.Checking => "正在检查正式版更新…",
+            UpdatePhase.UpToDate => "当前已是最新正式版",
+            UpdatePhase.Available when updater.CurrentRelease is { } avail => $"发现新版本 v{avail.Version}，点击查看更新并安装",
+            UpdatePhase.Downloading when updater.CurrentRelease is { } dl =>
+                $"正在下载 v{dl.Version}（{Appearance.Size(updater.DownloadedBytes)} / {Appearance.Size(updater.TotalBytes)}）…",
+            UpdatePhase.Installing when updater.CurrentRelease is { } inst => $"正在准备安装 v{inst.Version}…",
+            UpdatePhase.Failed => updater.ErrorMessage ?? "检查更新失败，请稍后重试。",
+            _ => updater.AvailableRelease is { } pending
+                ? $"发现新版本 v{pending.Version}，点击查看更新并安装"
+                : "仅检查正式版发布，不上报设备信息"
+        };
+        if (updater.AvailableRelease != null)
+        {
+            action.Content = "查看更新…";
+            action.Foreground = Appearance.Resource("Primary");
+            action.IsEnabled = true;
+        }
+        else
+        {
+            action.Content = updater.Phase == UpdatePhase.Checking ? "检查中…" : "检查更新";
+            action.ClearValue(Control.ForegroundProperty);
+            action.IsEnabled = updater.Phase != UpdatePhase.Checking;
+        }
     }
 
     private async void RefreshStats()
@@ -95,6 +135,8 @@ internal partial class SettingsWindow : Window
 
     private void Build()
     {
+        updateSubtitleText = null;
+        updateActionButton = null;
         ContentStack.Children.Clear();
         switch (section)
         {
@@ -240,6 +282,21 @@ internal partial class SettingsWindow : Window
                 [(10L, "10 MB"), (25L, "25 MB"), (50L, "50 MB"), (100L, "100 MB")],
                 v => host.SaveAsync(new { max_item_bytes = v * 1048576 }))),
             Row("清空历史", "已固定到分组的卡片会保留", clear));
+        var updater = host.Updater;
+        var versionTitle = updater.CurrentVersion == "0.0.0" ? "当前版本：开发版" : $"当前版本：v{updater.CurrentVersion}";
+        var updateAction = Button("检查更新", () =>
+        {
+            if (host.Updater.AvailableRelease != null) host.ShowUpdateWindow();
+            else _ = host.Updater.CheckAsync(interactive: true);
+        });
+        var updateRow = Row(versionTitle, "仅检查正式版发布，不上报设备信息", updateAction);
+        updateSubtitleText = ((StackPanel)updateRow.Children[1]).Children[1] as TextBlock;
+        updateActionButton = updateAction;
+        if (updateSubtitleText != null) ApplyUpdateRowState(updateSubtitleText, updateAction);
+        Group("软件更新",
+            Row("自动检查正式版更新", "定期检查是否有新正式版，发现后在系统托盘与设置中提示",
+                Switch(Prefs.AutoCheckUpdates, v => host.SaveAsync(new { auto_check_updates = v }))),
+            updateRow);
     }
 
     private FrameworkElement AcrylicControl()

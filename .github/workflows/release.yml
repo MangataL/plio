@@ -74,3 +74,4 @@ jobs:
         env:
           PLIO_COMMIT: ${{ needs.prepare.outputs.commit }}
           GH_TOKEN: ${{ github.token }}
+          PLIO_UPDATE_SIGNING_KEY: ${{ secrets.PLIO_UPDATE_SIGNING_KEY }}

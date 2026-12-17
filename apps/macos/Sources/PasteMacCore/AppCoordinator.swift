@@ -111,9 +111,11 @@ public final class AppCoordinator: EngineEventReceiver {
     private lazy var stackKeys = GlobalHotkeyManager { [weak self] in self?.invokeShortcut(.stack) }
     private var shortcutWarning: String?
     private var settingsWindow: SettingsWindowController?
+    private var updateWindow: UpdateWindowController?
     private var status: StatusBarController?
     private var maintenance: Task<Void, Never>?
     private var pauseExpiry: Task<Void, Never>?
+    let updater: UpdateManager
 
     public init(dataDirectory: URL, eventListener: (any EngineEventListener)? = nil,
                 board: NSPasteboard = .general) throws {
@@ -138,7 +140,30 @@ public final class AppCoordinator: EngineEventReceiver {
         }
         imageTextWorker = ImageTextWorker(initialRevision: initial.imageTextRevision, indexBatch: backend.indexImageTextBatch,
                                           onIndexChanged: panelViewModel.imageTextIndexChanged)
+        updater = UpdateManager(
+            autoCheckEnabled: initial.settings.autoCheckUpdates,
+            skippedVersion: initial.settings.skippedUpdateVersion,
+            persistSkippedVersion: { [engine] version in
+                let change: SkippedUpdateChange = version.map { .version(value: $0) } ?? .clear
+                _ = try engine.updateSettings(patch: .init(skippedUpdateVersion: change))
+            }
+        )
         forwarder.attach(self)
+        updater.onAvailabilityChanged = { [weak self] release in
+            self?.status?.update(availableUpdate: release)
+        }
+        updater.onPresentUpdateWindow = { [weak self] in
+            self?.showUpdateWindow()
+        }
+        updater.onInteractiveCheckFinished = { [weak self] state in
+            self?.presentInteractiveCheckResult(state)
+        }
+        updater.onConfirmInstall = { [weak self] in
+            self?.confirmInstallIfNeeded() ?? true
+        }
+        updater.onPrepareForRelaunch = { [weak self] in
+            self?.stop()
+        }
         stack.present = { [weak self] in self?.presentStack() == true }
         stack.showSettings = { [weak self] in self?.onShowSettings() }
         panelViewModel.onAddToStack = { [weak stack] cards in stack?.add(cards) == true }
@@ -173,11 +198,13 @@ public final class AppCoordinator: EngineEventReceiver {
         status = StatusBarController(coordinator: self)
         applySettings(settings)
         reflectPause(paused)
+        status?.update(availableUpdate: updater.availableRelease)
         _ = preparePanel()
         registerShortcuts(settings)
         do { try LaunchAtLoginManager.apply(enabled: settings.launchAtLogin) }
         catch { Logger.paste.error("Login item unavailable: \(error.localizedDescription)") }
         monitor.start()
+        updater.startScheduledChecks()
         maintenance = Task.detached(priority: .background) { [engine] in
             var interval = Duration.seconds(5)
             while !Task.isCancelled {
@@ -272,9 +299,63 @@ public final class AppCoordinator: EngineEventReceiver {
     private func applySettings(_ settings: Settings) {
         if !settings.imageTextSearch { imageTextWorker.cancel() }
         monitor.updateSettings(settings)
+        updater.applySettings(autoCheck: settings.autoCheckUpdates, skippedVersion: settings.skippedUpdateVersion)
         panelViewModel.applySettings(settings)
         panel?.applySettings(settings)
         if stack.session.isOpen { stack.refresh() }
+    }
+
+    func showUpdateWindow() {
+        panel?.dismissForMenu()
+        if updateWindow == nil {
+            updateWindow = UpdateWindowController(updater: updater)
+        }
+        updateWindow?.show()
+    }
+
+    func checkForUpdates() {
+        if updater.availableRelease != nil {
+            showUpdateWindow()
+            return
+        }
+        updater.checkNow(interactive: true)
+    }
+
+    private func presentInteractiveCheckResult(_ state: UpdateState) {
+        guard settingsWindow?.isVisible != true else { return }
+        switch state {
+        case .upToDate:
+            let alert = NSAlert()
+            alert.alertStyle = .informational
+            alert.messageText = "当前已是最新版本"
+            let versionLabel = updater.currentVersion == "0.0.0" ? "开发版" : "v\(updater.currentVersion)"
+            alert.informativeText = "Plio \(versionLabel) 已是最新正式版。"
+            alert.addButton(withTitle: "好")
+            NSApp.activate()
+            alert.runModal()
+        case let .failed(nil, message):
+            let alert = NSAlert()
+            alert.alertStyle = .warning
+            alert.messageText = "无法检查更新"
+            alert.informativeText = message
+            alert.addButton(withTitle: "好")
+            NSApp.activate()
+            alert.runModal()
+        default:
+            break
+        }
+    }
+
+    private func confirmInstallIfNeeded() -> Bool {
+        guard stack.session.isOpen else { return true }
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        alert.messageText = "安装更新并重启 Plio？"
+        alert.informativeText = "当前正在使用 Plio Stack，安装更新将结束本次队列并重启应用。"
+        alert.addButton(withTitle: "下载并安装")
+        alert.addButton(withTitle: "取消")
+        NSApp.activate()
+        return alert.runModal() == .alertFirstButtonReturn
     }
 
     private func showSettings() {
@@ -294,7 +375,7 @@ public final class AppCoordinator: EngineEventReceiver {
                 applySettings(updated)
                 if shortcutWarning != nil { registerShortcuts(updated) }
             }
-            settingsWindow = SettingsWindowController(model: model, history: clearHistory)
+            settingsWindow = SettingsWindowController(model: model, history: clearHistory, updater: updater)
         }
         settingsWindow?.show()
     }
@@ -342,6 +423,9 @@ public final class AppCoordinator: EngineEventReceiver {
     }
 
     public func stop() {
+        updater.stop()
+        updateWindow?.close()
+        updateWindow = nil
         imageTextWorker.cancel()
         stack.stop()
         monitor.stop()

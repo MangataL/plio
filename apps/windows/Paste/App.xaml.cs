@@ -15,6 +15,7 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        WindowsAppInstaller.CleanupPreviousArtifacts(Environment.ProcessPath);
         try
         {
             var index = Array.IndexOf(e.Args, "--data-dir");
@@ -38,8 +39,11 @@ public partial class App : Application
                 return;
             }
 
+            var relaunchArgs = index >= 0
+                ? new[] { "--background", "--data-dir", folder }
+                : new[] { "--background" };
             Appearance.Apply();
-            host = new DesktopHost(new Engine(folder));
+            host = new DesktopHost(new Engine(folder), relaunchArgs, ReleaseInstanceForUpdate);
             host.Start();
             waiter = ThreadPool.RegisterWaitForSingleObject(signal, (_, _) =>
                 Dispatcher.BeginInvoke(() => host?.ShowPanel()), null, Timeout.Infinite, false);
@@ -56,15 +60,25 @@ public partial class App : Application
         }
     }
 
-    protected override void OnExit(ExitEventArgs e)
+    private void ReleaseInstanceForUpdate()
     {
         waiter?.Unregister(null);
+        waiter = null;
         settingsWaiter?.Unregister(null);
+        settingsWaiter = null;
         host?.Dispose();
         host = null;
         signal?.Dispose();
+        signal = null;
         settingsSignal?.Dispose();
+        settingsSignal = null;
         instance?.Dispose();
+        instance = null;
+    }
+
+    protected override void OnExit(ExitEventArgs e)
+    {
+        ReleaseInstanceForUpdate();
         base.OnExit(e);
     }
 }

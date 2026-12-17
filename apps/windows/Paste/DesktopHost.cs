@@ -13,12 +13,14 @@ internal sealed class DesktopHost : IDisposable
     private readonly SemaphoreSlim settingsLock = new(1);
     private StackWindow? stackWindow;
     private SettingsWindow? settings;
+    private UpdateWindow? updateWindow;
     private Toast? toast;
     private bool disposed, clearing, started;
     private StackPhase previousPhase;
 
     public Engine Engine { get; }
     public ImageCache Images { get; }
+    public UpdateManager Updater { get; }
     public MonitorState State { get; private set; }
     public Preferences Settings => State.Settings;
     public WindowPreferences Windows { get; private set; }
@@ -35,7 +37,7 @@ internal sealed class DesktopHost : IDisposable
     public bool Clearing => clearing;
     public event Action? HistoryChanged;
 
-    public DesktopHost(Engine engine)
+    public DesktopHost(Engine engine, IReadOnlyList<string>? relaunchArgs = null, Action? prepareForUpdateRelaunch = null)
     {
         Engine = engine;
         Windows = WindowPreferences.Load(engine.DirectoryPath);
@@ -49,6 +51,17 @@ internal sealed class DesktopHost : IDisposable
             var apps = Settings.IgnoredApps.Union(defaults, StringComparer.OrdinalIgnoreCase).ToArray();
             State = State with { Settings = engine.Save(new { ignored_apps = apps, ignored_apps_initialized = true }) };
         }
+        Updater = new(
+            new NativeUpdateBackend(engine),
+            version => SaveAsync(new { skipped_update_version = version }),
+            autoCheckEnabled: Settings.AutoCheckUpdates,
+            skippedVersion: Settings.SkippedUpdateVersion,
+            relaunchArgs: relaunchArgs);
+        Updater.AvailabilityChanged += _ => StatusIcon?.Update();
+        Updater.PresentUpdateWindowRequested += ShowUpdateWindow;
+        Updater.InteractiveCheckFinished += OnInteractiveUpdateCheckFinished;
+        Updater.ConfirmInstall = ConfirmUpdateInstall;
+        Updater.PrepareForRelaunch = prepareForUpdateRelaunch ?? Dispose;
         monitor = new(engine, () => State, Stack);
         Delivery = new(engine, keys, monitor, () => State);
         recognition = new(engine);
@@ -100,6 +113,7 @@ internal sealed class DesktopHost : IDisposable
         if (State.Paused) expiry.Start();
         recognition.Wake(State);
         maintenance.Start();
+        Updater.Start();
     }
 
     private bool TryBackupHistory()
@@ -159,6 +173,56 @@ internal sealed class DesktopHost : IDisposable
         settings.WindowState = WindowState.Normal;
         settings.Activate();
         Native.SetForegroundWindow(Native.Handle(settings));
+    }
+
+    public void ShowUpdateWindow()
+    {
+        if (disposed) return;
+        Panel?.DismissForMenu();
+        if (updateWindow == null)
+        {
+            updateWindow = new(Updater);
+            updateWindow.Closed += (_, _) => updateWindow = null;
+        }
+        Appearance.Apply();
+        updateWindow.Show();
+        updateWindow.WindowState = WindowState.Normal;
+        updateWindow.Activate();
+        Native.SetForegroundWindow(Native.Handle(updateWindow));
+    }
+
+    public async void CheckForUpdates()
+    {
+        if (disposed) return;
+        if (Updater.AvailableRelease != null)
+        {
+            ShowUpdateWindow();
+            return;
+        }
+        await Updater.CheckAsync(interactive: true);
+    }
+
+    private void OnInteractiveUpdateCheckFinished(UpdatePhase phase, string? error)
+    {
+        if (disposed || settings?.IsVisible == true) return;
+        if (phase == UpdatePhase.UpToDate)
+        {
+            var versionLabel = Updater.CurrentVersion == "0.0.0" ? "开发版" : $"v{Updater.CurrentVersion}";
+            MessageBox.Show($"Plio {versionLabel} 已是最新正式版。", "Plio",
+                MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+        else if (phase == UpdatePhase.Failed && !string.IsNullOrEmpty(error))
+        {
+            MessageBox.Show(error, "Plio", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    private bool ConfirmUpdateInstall()
+    {
+        if (Stack.Phase == StackPhase.Closed) return true;
+        return MessageBox.Show(
+            "当前正在使用 Plio Stack，安装更新将结束本次队列并重启 Plio。是否继续？",
+            "Plio", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes;
     }
 
     public void ToggleStack()
@@ -317,6 +381,7 @@ internal sealed class DesktopHost : IDisposable
                 Panel?.Refresh();
             }
             if (before.RetentionDays != updated.RetentionDays) Maintain(this, EventArgs.Empty);
+            Updater.ApplySettings(updated.AutoCheckUpdates, updated.SkippedUpdateVersion);
             ApplyState();
         }
         finally { settingsLock.Release(); }
@@ -515,6 +580,9 @@ internal sealed class DesktopHost : IDisposable
     public void Dispose()
     {
         disposed = true;
+        Updater.Dispose();
+        if (updateWindow?.IsVisible == true) updateWindow.Close();
+        updateWindow = null;
         maintenance.Stop();
         expiry.Stop();
         completed.Stop();

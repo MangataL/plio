@@ -149,28 +149,77 @@ class PublishTests(unittest.TestCase):
                 draft["assets"].append(dict(name=path.name, state="uploaded",
                                             digest="bad" if self.corrupt else "sha256:" + digest))
         elif args[2] == "edit":
-            self.assertEqual(stdin, "更新说明")
+            self.assertEqual(stdin, self.notes.read_text(encoding="utf-8").strip())
             self.assertIn("--draft=false", args)
             self.items[-1]["draft"] = False
         else:
             self.fail(args)
 
     def publish(self):
-        for suffix in ("macOS-arm64.dmg", "Windows-x64.exe"):
+        for suffix in ("macOS-arm64.dmg", "macOS-arm64.zip", "Windows-x64.exe"):
             (self.packages / f"Plio-{self.tag[1:]}-{suffix}").write_bytes(suffix.encode())
         release.publish(self.tag, self.packages, self.notes, "abc")
 
+    def clean_generated(self):
+        for name in ("SHA256SUMS.txt", "update-manifest.json", "update-manifest.json.sig"):
+            path = self.packages / name
+            if path.exists():
+                path.unlink()
+
     def test_stable(self):
-        self.publish()
+        self.notes.write_text("### 新功能\n\n- 自动更新\n\n## 下载安装\n\n- macOS", encoding="utf-8")
+        with patch.dict(os.environ, GITHUB_REPOSITORY="mangatal/plio", PLIO_UPDATE_SIGNING_KEY=""):
+            self.publish()
         self.assertIn("--latest=true", self.commands[-1])
         self.assertIn("--prerelease=false", self.commands[-1])
-        self.assertEqual(len((self.packages / "SHA256SUMS.txt").read_text().splitlines()), 2)
+        self.assertEqual(len((self.packages / "SHA256SUMS.txt").read_text().splitlines()), 3)
+        manifest = json.loads((self.packages / "update-manifest.json").read_text(encoding="utf-8"))
+        self.assertEqual(manifest["schema"], 1)
+        self.assertEqual(manifest["version"], "1.0.0")
+        self.assertEqual(manifest["tag"], "v1.0.0")
+        self.assertEqual(manifest["notes"], "### 新功能\n\n- 自动更新")
+        self.assertEqual(manifest["min_db_schema"], 7)
+        self.assertEqual(
+            manifest["assets"]["macos_arm64"]["url"],
+            "https://github.com/mangatal/plio/releases/download/v1.0.0/Plio-1.0.0-macOS-arm64.zip",
+        )
+        self.assertEqual(
+            manifest["assets"]["windows_x64"]["url"],
+            "https://github.com/mangatal/plio/releases/download/v1.0.0/Plio-1.0.0-Windows-x64.exe",
+        )
+        self.assertFalse((self.packages / "update-manifest.json.sig").exists())
+
+    def test_stable_with_ed25519_signature(self):
+        with TemporaryDirectory() as key_dir:
+            key_path = Path(key_dir) / "ed25519.pem"
+            pub_path = Path(key_dir) / "ed25519.pub.pem"
+            subprocess.check_call(
+                ["openssl", "genpkey", "-algorithm", "ED25519", "-out", str(key_path)],
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            )
+            subprocess.check_call(
+                ["openssl", "pkey", "-in", str(key_path), "-pubout", "-out", str(pub_path)],
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            )
+            with patch.dict(os.environ, PLIO_UPDATE_SIGNING_KEY=key_path.read_text(encoding="utf-8")):
+                self.publish()
+            sig_b64 = (self.packages / "update-manifest.json.sig").read_text(encoding="ascii").strip()
+            import base64
+            sig_raw = Path(key_dir) / "manifest.sig"
+            sig_raw.write_bytes(base64.b64decode(sig_b64))
+            subprocess.check_call(
+                ["openssl", "pkeyutl", "-verify", "-pubin", "-inkey", str(pub_path),
+                 "-rawin", "-in", str(self.packages / "update-manifest.json"),
+                 "-sigfile", str(sig_raw)],
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            )
 
     def test_prerelease(self):
         self.tag = "v1.1.0-beta.3"
         self.publish()
         self.assertIn("--latest=false", self.commands[-1])
         self.assertIn("--prerelease=true", self.commands[-1])
+        self.assertFalse((self.packages / "update-manifest.json").exists())
 
     def test_backport_does_not_replace_latest(self):
         self.items.append(record("v1.1.0"))
@@ -206,11 +255,11 @@ class PublishTests(unittest.TestCase):
             self.publish()
         self.assertTrue(self.items[-1]["draft"])
         self.corrupt = False
-        (self.packages / "SHA256SUMS.txt").unlink()
+        self.clean_generated()
         self.publish()
         self.assertIn("--clobber", self.commands[-2])
         self.assertFalse(self.items[-1]["draft"])
-        (self.packages / "SHA256SUMS.txt").unlink()
+        self.clean_generated()
         with self.assertRaisesRegex(ValueError, "Refusing"):
             self.publish()
         self.assertEqual([cmd[2] for cmd in self.commands], ["create", "upload", "upload", "edit"])

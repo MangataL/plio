@@ -4,9 +4,16 @@ use core::{
     ImageTextJob, IngestResult, ItemDetail, ItemUpdateCause, MonitorState, PasteMode, Pinboard,
     PinboardColor, PlainTextModifier, QueryFilter, QuickPasteModifier, RawClipboardSnapshot,
     Result, RetentionPolicy, RichPayload, Settings, SourceAppSummary, StorageStats,
+    UpdateCheckResult, UpdatePlatform, UpdateRelease,
 };
 use paste_core as core;
-use std::sync::Arc;
+use std::{
+    path::Path,
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+    },
+};
 
 uniffi::setup_scaffolding!();
 
@@ -39,6 +46,75 @@ impl ShortcutChange {
         }
     }
 }
+#[derive(uniffi::Enum)]
+pub enum SkippedUpdateChange {
+    Clear,
+    Version { value: String },
+}
+impl SkippedUpdateChange {
+    fn into_override(self) -> Option<String> {
+        if let Self::Version { value } = self {
+            Some(value)
+        } else {
+            None
+        }
+    }
+}
+
+#[uniffi::export(callback_interface)]
+pub trait UpdateDownloadObserver: Send + Sync {
+    fn on_progress(&self, downloaded_bytes: u64, total_bytes: u64);
+}
+
+#[derive(uniffi::Object)]
+pub struct UpdateCancellation(Arc<AtomicBool>);
+
+#[uniffi::export]
+impl UpdateCancellation {
+    #[uniffi::constructor]
+    #[allow(clippy::new_without_default)]
+    pub fn new() -> Arc<Self> {
+        Arc::new(Self(Arc::new(AtomicBool::new(false))))
+    }
+    pub fn cancel(&self) {
+        self.0.store(true, Ordering::Release);
+    }
+}
+
+#[uniffi::export]
+pub fn default_update_manifest_url() -> String {
+    core::updater::default_manifest_url()
+}
+
+#[uniffi::export]
+pub fn check_for_update(
+    current_version: String,
+    platform: UpdatePlatform,
+    manifest_url: Option<String>,
+) -> Result<UpdateCheckResult> {
+    core::updater::check_for_update(&current_version, platform, manifest_url.as_deref(), None)
+}
+
+#[uniffi::export]
+pub fn download_update(
+    release: UpdateRelease,
+    destination_path: String,
+    cancellation: Arc<UpdateCancellation>,
+    observer: Option<Box<dyn UpdateDownloadObserver>>,
+) -> Result<String> {
+    let path = core::updater::download_update(
+        &release,
+        Path::new(&destination_path),
+        &cancellation.0,
+        |downloaded, total| {
+            if let Some(obs) = &observer {
+                obs.on_progress(downloaded, total);
+            }
+        },
+    )?;
+    Ok(path.to_string_lossy().into_owned())
+}
+
 #[derive(Default, uniffi::Record)]
 pub struct SettingsPatch {
     #[uniffi(default = None)]
@@ -75,6 +151,10 @@ pub struct SettingsPatch {
     pub show_during_screen_sharing: Option<bool>,
     #[uniffi(default = None)]
     pub ignored_apps_initialized: Option<bool>,
+    #[uniffi(default = None)]
+    pub auto_check_updates: Option<bool>,
+    #[uniffi(default = None)]
+    pub skipped_update_version: Option<SkippedUpdateChange>,
 }
 
 #[uniffi::export]
@@ -253,6 +333,10 @@ impl PasteEngine {
             ignore_transient: patch.ignore_transient,
             show_during_screen_sharing: patch.show_during_screen_sharing,
             ignored_apps_initialized: patch.ignored_apps_initialized,
+            auto_check_updates: patch.auto_check_updates,
+            skipped_update_version: patch
+                .skipped_update_version
+                .map(SkippedUpdateChange::into_override),
         })
     }
     pub fn set_capture_paused(&self, until_epoch_ms: Option<i64>) -> Result<()> {

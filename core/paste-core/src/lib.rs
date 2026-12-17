@@ -9,9 +9,11 @@ mod model;
 mod pinboard;
 mod query;
 mod storage;
+pub mod updater;
 
 pub use image_text::ImageTextJob;
 pub use model::*;
+pub use updater::{UpdateCheckResult, UpdatePlatform, UpdateRelease};
 
 use blob::Blobs;
 use rusqlite::{Connection, params};

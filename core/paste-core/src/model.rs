@@ -436,6 +436,8 @@ pub struct Settings {
     pub ignore_transient: bool,
     pub show_during_screen_sharing: bool,
     pub ignored_apps_initialized: bool,
+    pub auto_check_updates: bool,
+    pub skipped_update_version: Option<String>,
 }
 impl Default for Settings {
     fn default() -> Self {
@@ -457,6 +459,8 @@ impl Default for Settings {
             ignore_transient: true,
             show_during_screen_sharing: false,
             ignored_apps_initialized: false,
+            auto_check_updates: true,
+            skipped_update_version: None,
         }
     }
 }
@@ -490,6 +494,9 @@ pub struct SettingsPatch {
     pub ignore_transient: Option<bool>,
     pub show_during_screen_sharing: Option<bool>,
     pub ignored_apps_initialized: Option<bool>,
+    pub auto_check_updates: Option<bool>,
+    #[serde(deserialize_with = "shortcut_override")]
+    pub skipped_update_version: Option<Option<String>>,
 }
 impl SettingsPatch {
     pub(crate) fn apply(self, old: Settings) -> Settings {
@@ -519,6 +526,10 @@ impl SettingsPatch {
             ignored_apps_initialized: self
                 .ignored_apps_initialized
                 .unwrap_or(old.ignored_apps_initialized),
+            auto_check_updates: self.auto_check_updates.unwrap_or(old.auto_check_updates),
+            skipped_update_version: self
+                .skipped_update_version
+                .unwrap_or(old.skipped_update_version),
         }
     }
 }
@@ -541,6 +552,10 @@ pub enum PasteError {
     Io(#[from] std::io::Error),
     #[error("unsupported database schema version {0}")]
     UnsupportedSchema(i64),
+    #[error("update error: {0}")]
+    Update(String),
+    #[error("update cancelled")]
+    UpdateCancelled,
 }
 impl From<rusqlite::Error> for PasteError {
     fn from(e: rusqlite::Error) -> Self {

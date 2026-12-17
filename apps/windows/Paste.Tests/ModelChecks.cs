@@ -133,5 +133,39 @@ internal static partial class Program
         Check(second.State().Settings is { RetentionDays: 3, Shortcut: "Ctrl+Alt+O", LinkPreviews: false }, "reopen database");
         engine.Save(new { shortcut = (string?)null });
         Check(second.State().Settings.Shortcut == null, "reset persisted");
+
+        engine.Save(new { auto_check_updates = false, skipped_update_version = "1.2.0" });
+        Check(second.State().Settings is { AutoCheckUpdates: false, SkippedUpdateVersion: "1.2.0" }, "update settings persisted");
+        engine.Save(new { auto_check_updates = true, skipped_update_version = (string?)null });
+        Check(second.State().Settings is { AutoCheckUpdates: true, SkippedUpdateVersion: null }, "update settings reset");
+
+        using var updateDir = new Scratch();
+        var fakeExe = Path.Combine(updateDir.Path, "Plio.exe");
+        var stagedExe = fakeExe + ".update.exe";
+        File.WriteAllText(fakeExe, "old-binary");
+        File.WriteAllText(stagedExe, "new-binary");
+        Check(WindowsAppInstaller.CanInstallInPlace(fakeExe, out _), "writable exe directory allows in-place update");
+
+        string? launchedPath = null;
+        IReadOnlyList<string>? launchedArgs = null;
+        WindowsAppInstaller.SwapAndRelaunch(fakeExe, stagedExe, ["--background"], (path, args) =>
+        {
+            launchedPath = path;
+            launchedArgs = args;
+        });
+        Check(launchedPath == fakeExe && launchedArgs?.SequenceEqual(["--background"]) == true, "swap preserves exe name and args");
+        Check(File.ReadAllText(fakeExe) == "new-binary" && File.ReadAllText(fakeExe + ".old") == "old-binary", "swap keeps backup until next launch");
+        WindowsAppInstaller.CleanupPreviousArtifacts(fakeExe);
+        Check(!File.Exists(fakeExe + ".old"), "cleanup removes old backup");
+
+        // Failed launch rolls back to previous binary.
+        File.WriteAllText(stagedExe, "broken-binary");
+        var rolledBack = false;
+        try
+        {
+            WindowsAppInstaller.SwapAndRelaunch(fakeExe, stagedExe, [], (_, _) => throw new InvalidOperationException("boom"));
+        }
+        catch (InvalidOperationException) { rolledBack = true; }
+        Check(rolledBack && File.ReadAllText(fakeExe) == "new-binary", "failed relaunch restores previous executable");
     }
 }

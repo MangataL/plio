@@ -58,7 +58,12 @@ internal sealed class Tray : IDisposable
     {
         var paused = host.State.Paused;
         item.Icon = paused ? pausedIcon : icon;
-        item.Text = paused ? "Plio · 已暂停记录" : $"Plio · {host.HistoryKeys} 打开剪贴板历史";
+        var available = host.Updater.AvailableRelease;
+        var text = available != null
+            ? $"Plio · 有新版本 v{available.Version} 可用"
+            : paused ? "Plio · 已暂停记录" : $"Plio · {host.HistoryKeys} 打开剪贴板历史";
+        // NotifyIcon.Text enforces a 63-character maximum on Windows.
+        item.Text = text.Length <= 63 ? text : text[..63];
         if (activeMenu != null) activeMenu.IsOpen = false;
     }
 
@@ -93,12 +98,18 @@ internal sealed class Tray : IDisposable
             command.Icon = Appearance.Glyph(glyph, 16, null);
             menu.Items.Add(command);
         }
+        if (host.Updater.AvailableRelease is { } release)
+        {
+            Add("update", Appearance.ActionItem($"有新版本 v{release.Version} 可用…", host.ShowUpdateWindow));
+            menu.Items.Add(new Separator());
+        }
         Add("history", Appearance.ActionItem("打开剪贴板历史", () => host.ShowPanel(target), host.HistoryKeys));
         Add("stack", Appearance.ActionItem(host.Stack.Running ? "暂停 Plio Stack" : host.Stack.Open ? "继续 Plio Stack" : "启动 Plio Stack",
             host.ToggleStack, host.StackKeys));
         menu.Items.Add(new Separator());
         Add(host.State.Paused ? "resume" : "pause", Menus.Recording(host));
         Add("trash", Appearance.ActionItem("清空全部历史…", host.ConfirmClear));
+        Add("update", Appearance.ActionItem("检查更新…", host.CheckForUpdates));
         Add("settings", Appearance.ActionItem("打开设置…", host.ShowSettings));
         menu.Items.Add(new Separator());
         Add("exit", Appearance.ActionItem("退出 Plio", () => Application.Current.Shutdown()));

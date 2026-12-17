@@ -18,11 +18,19 @@ internal sealed class Engine : SafeHandleZeroOrMinusOneIsInvalid
         Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
     };
 
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate bool UpdateProgressNative(ulong downloaded, ulong total, nint userData);
+
     [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
     private static extern nint paste_open([MarshalAs(UnmanagedType.LPUTF8Str)] string directory, out nint engine);
     [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
     private static extern nint paste_call(Engine engine, [MarshalAs(UnmanagedType.LPUTF8Str)] string request,
                                           byte[]? data, nuint size);
+    [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+    private static extern nint paste_download_update(
+        [MarshalAs(UnmanagedType.LPUTF8Str)] string request,
+        UpdateProgressNative? onProgress,
+        nint userData);
     [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
     private static extern void paste_close(nint engine);
     [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
@@ -99,6 +107,26 @@ internal sealed class Engine : SafeHandleZeroOrMinusOneIsInvalid
     public OcrJob? NextOcr() => Call<OcrJob?>(new { op = "next_ocr" });
     public bool FinishOcr(OcrJob job, string? text) => Call<bool>(new { op = "finish_ocr", job, text });
     public long MetadataRevision() => Call<long>(new { op = "metadata_revision" });
+    public UpdateCheckResult CheckUpdate(string currentVersion, string? manifestUrl = null) =>
+        Call<UpdateCheckResult>(new { op = "check_update", current_version = currentVersion, manifest_url = manifestUrl });
+
+    public static string DownloadUpdate(
+        UpdateRelease release,
+        string destination,
+        CancellationToken cancellation,
+        Action<long, long>? onProgress = null)
+    {
+        var payload = JsonSerializer.Serialize(new { release, destination }, Json);
+        UpdateProgressNative callback = (downloaded, total, _) =>
+        {
+            if (cancellation.IsCancellationRequested) return false;
+            onProgress?.Invoke((long)Math.Min(downloaded, long.MaxValue), (long)Math.Min(total, long.MaxValue));
+            return !cancellation.IsCancellationRequested;
+        };
+        var result = Read(paste_download_update(payload, callback, 0));
+        GC.KeepAlive(callback);
+        return JsonSerializer.Deserialize<string>(result, Json)!;
+    }
 
     public string BlobPath(string hash)
     {

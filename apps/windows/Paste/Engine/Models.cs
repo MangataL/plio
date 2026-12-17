@@ -8,7 +8,8 @@ internal record Preferences(
     bool LinkPreviews, bool ImageTextSearch, bool SoundEnabled, bool LaunchAtLogin,
     string? Shortcut, string? StackShortcut, string PasteMode, bool AlwaysPastePlainText,
     string QuickPasteModifier, string PlainTextKey, bool IgnoreConcealed,
-    bool IgnoreTransient, bool ShowDuringScreenSharing, bool IgnoredAppsInitialized)
+    bool IgnoreTransient, bool ShowDuringScreenSharing, bool IgnoredAppsInitialized,
+    bool AutoCheckUpdates = true, string? SkippedUpdateVersion = null)
 {
     public const string DefaultHistory = "Ctrl+Shift+V";
     public const string DefaultStack = "Ctrl+Shift+C";
@@ -143,6 +144,10 @@ internal record Snapshot(
 internal record Captured(Card? Card, string? Ignored, bool Inserted);
 internal record CardPage(Card[] Items, JsonElement? NextCursor, string[] TitleOnlyHitIds);
 internal record OcrJob(string Id, string BlobHash, long ItemGeneration, long ClearGeneration, long SettingsGeneration, bool Retry);
+internal record UpdateRelease(
+    string Version, string Tag, string PublishedAt, string ReleaseUrl, string Notes,
+    string AssetName, string AssetUrl, string AssetSha256, long AssetSize);
+internal record UpdateCheckResult(string Status, UpdateRelease? Release);
 
 internal record SearchFilter(string? BoardId = null, bool Searching = false, string? Query = null,
                              string[]? Types = null, string[]? Apps = null)

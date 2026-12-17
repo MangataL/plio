@@ -5,12 +5,13 @@ use paste_core::*;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use std::{
-    ffi::{CStr, CString, c_char},
+    ffi::{CStr, CString, c_char, c_void},
     panic::{AssertUnwindSafe, catch_unwind},
+    path::Path,
     ptr,
     sync::{
         Arc,
-        atomic::{AtomicU64, Ordering},
+        atomic::{AtomicBool, AtomicU64, Ordering},
     },
 };
 
@@ -117,6 +118,11 @@ enum Command {
         text: Option<String>,
     },
     MetadataRevision,
+    CheckUpdate {
+        current_version: String,
+        #[serde(default)]
+        manifest_url: Option<String>,
+    },
 }
 
 fn encode(value: impl Serialize) -> Result<String> {
@@ -278,6 +284,15 @@ impl Bridge {
                 encode(engine.finish_image_text(&job, text.as_deref())?)
             }
             Command::MetadataRevision => encode(self.updates.0.load(Ordering::Acquire)),
+            Command::CheckUpdate {
+                current_version,
+                manifest_url,
+            } => encode(paste_core::updater::check_for_update(
+                &current_version,
+                UpdatePlatform::WindowsX64,
+                manifest_url.as_deref(),
+                None,
+            )?),
         }
     }
 }
@@ -330,6 +345,45 @@ pub unsafe extern "C" fn paste_call(
         };
         let request = unsafe { CStr::from_ptr(request) }.to_bytes();
         unsafe { &*handle }.call(request, bytes)
+    })
+}
+
+#[derive(Deserialize)]
+struct DownloadUpdateRequest {
+    release: UpdateRelease,
+    destination: String,
+}
+
+pub type UpdateProgressCallback =
+    extern "C" fn(downloaded: u64, total: u64, user_data: *mut c_void) -> bool;
+
+/// # Safety
+/// Request is a valid NUL-terminated UTF-8 JSON object containing `release` and `destination`.
+/// `on_progress`, when non-null, must remain valid for the duration of the call.
+/// Release the returned string with `paste_free`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn paste_download_update(
+    request: *const c_char,
+    on_progress: Option<UpdateProgressCallback>,
+    user_data: *mut c_void,
+) -> *mut c_char {
+    protect(|| {
+        let raw = unsafe { CStr::from_ptr(request) }.to_bytes();
+        let req: DownloadUpdateRequest = serde_json::from_slice(raw)?;
+        let cancel = AtomicBool::new(false);
+        let saved = paste_core::updater::download_update(
+            &req.release,
+            Path::new(&req.destination),
+            &cancel,
+            |downloaded, total| {
+                if let Some(cb) = on_progress
+                    && !cb(downloaded, total, user_data)
+                {
+                    cancel.store(true, Ordering::Release);
+                }
+            },
+        )?;
+        encode(saved.to_string_lossy().into_owned())
     })
 }
 
