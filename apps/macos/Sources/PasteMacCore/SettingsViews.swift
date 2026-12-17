@@ -34,6 +34,7 @@ struct SettingsView: View {
     @Bindable var model: SettingsViewModel
     let historyAction: HistoryClearAction
     let authorize: () throws -> Void
+    var updater: UpdateManager? = nil
 
     @State var selectedSection: SettingsSection = .general
     @State private var errorMessage: String?
@@ -166,7 +167,23 @@ struct SettingsView: View {
             HStack {
                 Text("本地存储")
                 Spacer()
-                Text(appVersionLabel)
+                if let updater, let release = updater.availableRelease {
+                    Button {
+                        updater.onPresentUpdateWindow()
+                    } label: {
+                        HStack(spacing: 4) {
+                            Circle()
+                                .fill(Color.accentColor)
+                                .frame(width: 6, height: 6)
+                            Text("v\(release.version)")
+                        }
+                        .foregroundStyle(Color.accentColor)
+                    }
+                    .buttonStyle(.plain)
+                    .help("有新版本 v\(release.version) 可用，点击查看更新")
+                } else {
+                    Text(appVersionLabel)
+                }
             }
             .font(.system(size: 11))
             .foregroundStyle(.tertiary)
@@ -352,6 +369,74 @@ struct SettingsView: View {
                     .disabled(clearDisabled)
                 }
             }
+
+            if let updater {
+                updateGroupCard(updater: updater)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func updateGroupCard(updater: UpdateManager) -> some View {
+        SettingsGroupCard(title: "软件更新") {
+            SettingsRow(
+                title: "自动检查正式版更新",
+                subtitle: "定期检查是否有新正式版，发现后在菜单栏与设置中提示"
+            ) {
+                Toggle("", isOn: binding(\.autoCheckUpdates) {
+                    try model.save(.init(autoCheckUpdates: $0))
+                })
+                .labelsHidden()
+                .toggleStyle(.switch)
+                .accessibilityLabel("自动检查正式版更新")
+            }
+
+            SettingsRowDivider()
+
+            SettingsRow(
+                title: updater.currentVersion == "0.0.0" ? "当前版本：开发版" : "当前版本：v\(updater.currentVersion)",
+                subtitle: updateStatusSubtitle(for: updater)
+            ) {
+                if updater.availableRelease != nil {
+                    Button("查看更新…") {
+                        updater.onPresentUpdateWindow()
+                    }
+                    .controlSize(.small)
+                    .buttonStyle(.borderedProminent)
+                } else if case .checking = updater.state {
+                    ProgressView()
+                        .controlSize(.small)
+                } else {
+                    Button("检查更新") {
+                        updater.checkNow(interactive: true)
+                    }
+                    .controlSize(.small)
+                }
+            }
+        }
+    }
+
+    private func updateStatusSubtitle(for updater: UpdateManager) -> String {
+        switch updater.state {
+        case .checking:
+            return "正在检查正式版更新…"
+        case .upToDate:
+            return "当前已是最新正式版"
+        case let .available(release):
+            return "发现新版本 v\(release.version)，点击查看更新并安装"
+        case let .downloading(release, downloaded, total):
+            let got = SettingsViewModel.formattedStorageSize(downloaded)
+            let all = SettingsViewModel.formattedStorageSize(total)
+            return "正在下载 v\(release.version)（\(got) / \(all)）…"
+        case let .installing(release):
+            return "正在准备安装 v\(release.version)…"
+        case let .failed(_, message):
+            return message
+        case .idle:
+            if let release = updater.availableRelease {
+                return "发现新版本 v\(release.version)，点击查看更新并安装"
+            }
+            return "仅检查正式版发布，不上报设备信息"
         }
     }
 

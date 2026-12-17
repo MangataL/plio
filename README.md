@@ -163,7 +163,8 @@ git push origin refs/tags/v1.0.0
 推送即启动发布，无需手动创建 Release。正式版使用 `vX.Y.Z`，预发布版使用 `vX.Y.Z-beta.N` 或 `vX.Y.Z-rc.N`，序号从 1 开始。预发布版和较旧版本不会取代最新正式版。版本号从 Tag 写入两端，未指定版本的本地构建使用 `0.0.0`。
 
 - 工作流用 GitHub 自带的 `GITHUB_TOKEN`，仅发布任务需要 `contents: write`。公开仓库可使用 GitHub 标准托管运行器，私有仓库运行前请确认 Actions 配额。
-- 同一提交的 macOS 和 Windows 测试、打包及更新说明生成全部成功后，工作流才创建草稿，上传 Apple 芯片 DMG、Windows x64 独立 EXE 和 `SHA256SUMS.txt`。核对远端文件摘要及 Tag 指向后自动发布。
+- 同一提交的 macOS 和 Windows 测试、打包及更新说明生成全部成功后，工作流才创建草稿，上传 Apple 芯片 DMG、供应用内更新使用的 macOS ZIP、Windows x64 独立 EXE、`SHA256SUMS.txt`，以及正式版对应的 `update-manifest.json`。核对远端文件摘要及 Tag 指向后自动发布。
+- 如需为应用内更新启用 Ed25519 离线验签，可用 `openssl genpkey -algorithm ED25519 -out plio-update.pem` 和 `openssl pkey -in plio-update.pem -pubout` 生成密钥对，将私钥 PEM 存入 GitHub Actions Secret `PLIO_UPDATE_SIGNING_KEY`，将公钥 PEM 存入 Repository Variable `PLIO_UPDATE_PUBLIC_KEY`。配置后发布会自动生成 `update-manifest.json.sig`，客户端仅接受验签通过的更新清单。
 - 正式版只读取对应版本的正文。预发布版优先读取专属条目（如 `## 1.1.0-rc.1`），没有该标题时使用 `## Unreleased`。找不到所需章节、正文为空或标题重复时，工作流会在打包前停止。提交标题不会写入发布说明。
 - 工作流自动附加安装说明、签名提示和校验方法。有上一个可对比版本时，附上完整变更链接。正式版只与较低的正式版对比，预发布版也可与之前的预发布版对比。
 - 临时失败时，在 Actions 中重跑原工作流。中间产物保留 3 天，过期后重跑全部任务。工作流仅续传同一 Tag、同一提交创建的自动草稿，不替换已发布版本或人工草稿。需要改代码时，请用新 Tag 发布。

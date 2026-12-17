@@ -1,0 +1,51 @@
+<Window x:Class="Paste.UpdateWindow" x:ClassModifier="internal"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Title="Plio 软件更新" Icon="/Plio;component/Assets/Paste.ico"
+    Width="490" Height="420" ResizeMode="NoResize" WindowStartupLocation="CenterScreen"
+    FontFamily="{StaticResource UI}" FontSize="14" UseLayoutRounding="True"
+    Background="{DynamicResource Base}" Foreground="{DynamicResource Ink}"
+    TextOptions.TextFormattingMode="Display">
+    <DockPanel Margin="22">
+        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,14">
+            <Image x:Name="Logo" Width="44" Height="44" Margin="0,0,14,0"
+                   RenderOptions.BitmapScalingMode="HighQuality"/>
+            <StackPanel VerticalAlignment="Center">
+                <TextBlock x:Name="TitleText" FontSize="17" FontWeight="SemiBold"/>
+                <TextBlock x:Name="MetaText" FontSize="12.5" Foreground="{DynamicResource Muted}" Margin="0,3,0,0"/>
+            </StackPanel>
+        </DockPanel>
+
+        <StackPanel DockPanel.Dock="Bottom" Margin="0,14,0,0">
+            <StackPanel x:Name="ProgressArea" Visibility="Collapsed" Margin="0,0,0,12">
+                <ProgressBar x:Name="Progress" Height="6" Minimum="0" Maximum="100"/>
+                <DockPanel Margin="0,6,0,0">
+                    <TextBlock x:Name="ProgressLabel" FontSize="12" Foreground="{DynamicResource Muted}"/>
+                    <TextBlock x:Name="ProgressValue" DockPanel.Dock="Right" FontSize="12"
+                               Foreground="{DynamicResource Muted}" HorizontalAlignment="Right"/>
+                </DockPanel>
+            </StackPanel>
+
+            <TextBlock x:Name="NoticeText" Visibility="Collapsed" TextWrapping="Wrap"
+                       FontSize="12.5" Margin="0,0,0,12"/>
+
+            <DockPanel>
+                <StackPanel Orientation="Horizontal" DockPanel.Dock="Left" VerticalAlignment="Center">
+                    <Button x:Name="SkipButton" Content="跳过此版本" Padding="12,6" FontSize="13" Margin="0,0,8,0"/>
+                    <Button x:Name="ReleaseLinkButton" Content="查看发布页" Padding="10,6" FontSize="13"/>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <Button x:Name="CancelButton" Content="稍后" Padding="14,6" FontSize="13" Margin="0,0,8,0"/>
+                    <Button x:Name="InstallButton" Content="下载并安装" Padding="16,6" FontSize="13"
+                            FontWeight="SemiBold" IsDefault="True"/>
+                </StackPanel>
+            </DockPanel>
+        </StackPanel>
+
+        <Border Style="{StaticResource Island}" Padding="14,12">
+            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <StackPanel x:Name="NotesStack"/>
+            </ScrollViewer>
+        </Border>
+    </DockPanel>
+</Window>

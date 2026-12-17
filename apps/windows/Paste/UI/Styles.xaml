@@ -11,6 +11,7 @@
     <Geometry x:Key="Glyph.resume">M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M10 8l6 4-6 4Z</Geometry>
     <Geometry x:Key="Glyph.trash">M3 6h18M9 6V3h6v3M5 6l1 14q0 1 2 1h8q2 0 2-1l1-14M10 10v7M14 10v7</Geometry>
     <Geometry x:Key="Glyph.settings">M3 7h3M12 7h9M3 17h9M18 17h3M12 7a3 3 0 1 1-6 0 3 3 0 1 1 6 0M18 17a3 3 0 1 1-6 0 3 3 0 1 1 6 0</Geometry>
+    <Geometry x:Key="Glyph.update">M12 3v12M7 10l5 5 5-5M4 19h16</Geometry>
     <Geometry x:Key="Glyph.exit">M12 2v9M6.2 5.7a9 9 0 1 0 11.6 0</Geometry>
     <Geometry x:Key="Glyph.doc">M5 4Q5 2 7 2h7l5 5v13a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V4ZM13 2v6h6M9 13h6M9 17h6</Geometry>
     <Geometry x:Key="Glyph.palette">M22 10c0-5-5-8-10-8A10 10 0 1 0 12 22c4 0 7-1 7-3 0-1.8-2.8-2.4-2.8-4.7S22 14 22 10Z M6.7 10.2a.95 .95 0 1 0 1.9 0 .95 .95 0 1 0-1.9 0 M10.7 6.7a.95 .95 0 1 0 1.9 0 .95 .95 0 1 0-1.9 0 M15.6 7.9a.95 .95 0 1 0 1.9 0 .95 .95 0 1 0-1.9 0 M9.3 15.7a2 2 0 1 0 4 0 2 2 0 1 0-4 0</Geometry>

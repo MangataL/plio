@@ -1,10 +1,13 @@
 import AppKit
+import PasteCoreBridge
 
 @MainActor
 final class StatusBarController: NSObject, NSMenuDelegate, NSMenuItemValidation {
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     private let menu = NSMenu()
     private unowned let coordinator: AppCoordinator
+    private var paused = false
+    private var availableUpdate: UpdateRelease?
 
     init(coordinator: AppCoordinator) {
         self.coordinator = coordinator
@@ -23,12 +26,27 @@ final class StatusBarController: NSObject, NSMenuDelegate, NSMenuItemValidation 
     }
 
     func update(paused: Bool) {
-        let description = paused ? "Plio · 已暂停记录" : "Plio · 正在记录"
-        item.button?.image = NSImage(systemSymbolName: paused ? "pause.circle" : "list.clipboard",
-                                     accessibilityDescription: description)
+        self.paused = paused
+        rebuild()
+    }
+
+    func update(availableUpdate: UpdateRelease?) {
+        self.availableUpdate = availableUpdate
+        rebuild()
+    }
+
+    private func rebuild() {
+        let baseDescription = paused ? "Plio · 已暂停记录" : "Plio · 正在记录"
+        let description = availableUpdate.map { "\(baseDescription) · 有新版本 v\($0.version)" } ?? baseDescription
+        let symbol = paused ? "pause.circle" : (availableUpdate != nil ? "list.clipboard.fill" : "list.clipboard")
+        item.button?.image = NSImage(systemSymbolName: symbol, accessibilityDescription: description)
         item.button?.setAccessibilityLabel(description)
         item.button?.toolTip = "\(description)\n点击打开面板，右键打开菜单"
         menu.removeAllItems()
+        if let release = availableUpdate {
+            add("有新版本 v\(release.version) 可用…", #selector(showUpdate), to: menu)
+            menu.addItem(.separator())
+        }
         if paused {
             add("恢复记录", #selector(resume), to: menu)
         } else {
@@ -42,6 +60,7 @@ final class StatusBarController: NSObject, NSMenuDelegate, NSMenuItemValidation 
         }
         menu.addItem(.separator())
         add("清空全部历史…", #selector(confirmClear), to: menu)
+        add("检查更新…", #selector(checkUpdates), to: menu)
         add("打开设置…", #selector(showSettings), to: menu)
         menu.addItem(.separator())
         add("退出 Plio", #selector(quit), to: menu)
@@ -79,6 +98,8 @@ final class StatusBarController: NSObject, NSMenuDelegate, NSMenuItemValidation 
     }
 
     @objc private func showSettings() { coordinator.onShowSettings() }
+    @objc private func showUpdate() { coordinator.showUpdateWindow() }
+    @objc private func checkUpdates() { coordinator.checkForUpdates() }
     @objc private func resume() { coordinator.setPaused(until: nil) }
     @objc private func pauseCapture(_ sender: NSMenuItem) {
         let now = Int64(Date.now.timeIntervalSince1970 * 1000)
