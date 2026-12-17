@@ -42,7 +42,8 @@ description: 驱动 macOS 原生 Plio.app 的真实桌面验收，包括剪贴�
 .agents/skills/verify-plio/scripts/desktop-driver gate
 .agents/skills/verify-plio/scripts/desktop-driver fallback
 .agents/skills/verify-plio/scripts/desktop-driver paste
-.agents/skills/verify-plio/scripts/desktop-driver journeys
+.agents/skills/verify-plio/scripts/desktop-driver journeys [CASE]
+.agents/skills/verify-plio/scripts/desktop-driver pinboards [CASE]
 ```
 
 `gate` 从图形驱动执行仓库原样 `./scripts/check.sh --native-drop`。门禁和桌面命令依次运行。真实自动粘贴要求 Plio 有辅助功能权限。独立权限降级用例将同一个构建包复制到临时目录，换用专属 bundle ID 并重新签名，通过 Launch Services 启动。开发版保留原辅助功能授权。若这个测试身份已获授权，需先核对 Doctor 和权限页状态。所有场景均使用独立 `--data-dir` 和 `TMPDIR`。
@@ -52,7 +53,8 @@ description: 驱动 macOS 原生 Plio.app 的真实桌面验收，包括剪贴�
 - `capture` 运行 E2E-01/02 的真实剪贴板捕获及去重提顶证据，并采量 E2E-12 资源与清理。CopySource 和 PasteTarget 是单独的 AppKit 进程与 bundle ID。
 - `paste` 先完成 `capture`，再向 WindowServer 投递 `⇧⌘V`、`Enter`、`⇧Enter` 和 `⌘1`。用目标 `NSTextView` 的真实粘贴回调、富文本属性、剪贴板类型、面板可见性与隔离库只读核对断言。记录三次有效唤起，耗时中位数必须小于 75 ms。接着以九个不同样本逐个检查九个数字槽位，并尝试真实双击路径。
 - `fallback` 观测未授权回写、HUD 与权限按钮。
-- `desktop-driver journeys` 运行真实卡片、预览、搜索、中文输入来源、跨进程拖拽、暂停、链接及设置用例。
+- `desktop-driver journeys [CASE]` 运行真实卡片、预览、搜索、中文输入来源、跨进程拖拽、暂停、链接及设置用例（可选 `CASE` 过滤单项）。
+- `desktop-driver pinboards [CASE]` 运行分组创建/改名/换色/拖拽重排、自定义标题、清理保护及多选批量操作用例（E2E-13 至 E2E-17、E2E-19）。
 - `manual` 启动相同隔离实例并停留在交互 shell，可在图形桌面实操其余用例。交互 shell 需要 TTY。按功能地图的动作和证据要求操作，完成后在该 shell 输入 `exit`。不要在这次运行时启动另一个验证会话。
 
 ## 留证（Evidence）
@@ -71,3 +73,4 @@ Shell 的 EXIT、HUP、INT、TERM trap 负责清理。恢复运行前的键盘�
 - [scripts/Desktop.swift](scripts/Desktop.swift) 是入口自动编译的 AppKit/Quartz 原生驱动源码。运行 `manual` 时可从交互 shell 调用 `"$PLIO_VERIFY_DESKTOP" windows "$PLIO_VERIFY_PID"` 查看窗口、`"$PLIO_VERIFY_DESKTOP" key 53` 发送 Esc，或用 `"$PLIO_VERIFY_DESKTOP" board-types` 观察类型。剪贴板备份由入口统一管理。
 - [scripts/desktop-driver](scripts/desktop-driver) 构建并使用单独授权的图形驱动，调用见 Doctor。
 - [scripts/journeys](scripts/journeys) 随 `desktop-driver journeys` 和 `desktop-driver paste` 调用，在入口已建好的隔离会话内运行。
+- [scripts/pinboards](scripts/pinboards) 随 `desktop-driver pinboards` 调用，在入口已建好的隔离会话内运行分组与多选用例。

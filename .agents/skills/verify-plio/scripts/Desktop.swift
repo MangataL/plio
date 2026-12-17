@@ -620,6 +620,7 @@ func windowBounds(_ window: [String: Any]) -> CGRect? {
         }
         let original = CGEvent(source: nil)?.location
         defer { if let original { CGWarpMouseCursorPosition(original) } }
+        CGWarpMouseCursorPosition(start)
         try post(.mouseMoved, start)
         Thread.sleep(forTimeInterval: 0.06)
         if let actual = CGEvent(source: nil)?.location, hypot(actual.x - x, actual.y - y) > 2 {
