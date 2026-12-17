@@ -27,7 +27,12 @@ cargo fmt --all -- --check
 cargo clippy --workspace --all-targets --locked -- -D warnings
 
 echo "==> 2/5 Rust tests"
-/usr/bin/python3 - "${PASTE_RUST_TEST_TIMEOUT_SECONDS:-300}" <<'PY'
+rust_test_cmd=(cargo test --workspace --locked)
+if [ "$ci" -eq 1 ]; then
+    # Skip the 10k-item latency stress test on shared CI runners; keep it in local checks.
+    rust_test_cmd+=(-- --skip median_search_latency_in_ten_thousand_mixed_items)
+fi
+/usr/bin/python3 - "${PASTE_RUST_TEST_TIMEOUT_SECONDS:-300}" "${rust_test_cmd[@]}" <<'PY'
 import os
 import signal
 import subprocess
@@ -41,14 +46,18 @@ try:
 except ValueError:
     sys.exit("PASTE_RUST_TEST_TIMEOUT_SECONDS must be a positive integer")
 
+cmd = sys.argv[2:]
+if not cmd:
+    sys.exit("Missing Rust test command")
+
 # Cargo launches separate test binaries. Stop the whole process group on timeout.
 signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
-with subprocess.Popen(["cargo", "test", "--workspace", "--locked"], start_new_session=True) as tests:
+with subprocess.Popen(cmd, start_new_session=True) as tests:
     try:
         status = tests.wait(timeout=timeout)
         sys.exit(status if status >= 0 else 128 - status)
     except subprocess.TimeoutExpired:
-        print(f"Rust tests timed out after {timeout}s (cargo test --workspace).", file=sys.stderr)
+        print(f"Rust tests timed out after {timeout}s ({' '.join(cmd)}).", file=sys.stderr)
         sys.exit(124)
     except KeyboardInterrupt:
         sys.exit(130)
