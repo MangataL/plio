@@ -29,7 +29,7 @@ final class PasteStackController {
     init(engine: PasteEngine, monitor: ClipboardMonitor, executor: PasteExecutor,
          blobURL: @escaping (String) -> URL? = { _ in nil },
          source: @escaping @MainActor () -> SourceApplication = SourceApplication.frontmost,
-         canPost: @escaping () -> Bool = { AXIsProcessTrusted() && CGPreflightPostEventAccess() }) {
+         canPost: @escaping () -> Bool = { AccessibilityPermission.isTrusted() && CGPreflightPostEventAccess() }) {
         self.engine = engine
         self.blobURL = blobURL
         self.monitor = monitor
