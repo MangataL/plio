@@ -47,7 +47,7 @@ def generate(tag, previous):
     parts.append(changes(tag))
     parts.append("""## 下载安装
 
-- **macOS 26 及以上 · Apple 芯片** 下载 DMG，打开后将 Plio 拖入「应用程序」。应用使用临时签名，未经 Apple 公证，升级后可能需要重新授予辅助功能权限。
+- **macOS 26 及以上 · Apple 芯片** 下载 DMG，打开后将 Plio 拖入「应用程序」。应用未经 Apple 公证，首次安装需允许运行；从临时签名版本升级时需重新授予一次辅助功能权限，之后使用同一证书签名的版本更新可保留权限。
 - **Windows 10 2004 及以上 · x64** 下载并运行 EXE，已包含 .NET 运行时。程序未签名，系统可能提示发布者未知。
 
 可用 `SHA256SUMS.txt` 核对安装包的 SHA-256 校验值。""")
