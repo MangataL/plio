@@ -17,6 +17,7 @@ struct GlassDeckView: View {
     @State private var isMagnifierHovered = false
     @State private var isMoreHovered = false
     @State private var confirmClear = false
+    @State private var moreMenuAnchor = TrailingMenuAnchor()
     @State private var modalOverlaySize = CGSize(width: 290, height: 150)
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var colorScheme
@@ -238,23 +239,11 @@ struct GlassDeckView: View {
     }
 
     private var moreMenuButton: some View {
-        Menu {
-            ForEach(viewModel.batchActionGroups, id: \.first?.title) { actions in
-                ForEach(actions, id: \.title) { action in
-                    Button(action.title, role: action.destructive ? .destructive : nil, action: action.perform)
-                }
-                Divider()
-            }
-            if viewModel.isPaused {
-                Button("恢复记录") { viewModel.resumeCapture() }
-            } else {
-                Button("暂停记录") { viewModel.onPauseCapture() }
-            }
-            Button("设置…") { viewModel.onOpenSettings() }
-            Divider()
-            Button("清空历史记录", role: .destructive) { confirmClear = true }
-            Divider()
-            Button("退出 Plio") { NSApp.terminate(nil) }
+        Button {
+            // A fresh snapshot per click, so a late action never applies to a different selection.
+            let menu = NSHostingMenu(rootView: moreMenuItems)
+            // Leave the SwiftUI button action before AppKit starts menu tracking.
+            Task { @MainActor [moreMenuAnchor] in moreMenuAnchor.popUp(menu) }
         } label: {
             Image(systemName: "ellipsis")
                 .font(.system(size: 14, weight: .semibold))
@@ -264,13 +253,34 @@ struct GlassDeckView: View {
                     Color.primary.opacity(isMoreHovered ? 0.09 : 0),
                     in: Circle()
                 )
+                .background(TrailingMenuAnchorView(anchor: moreMenuAnchor))
+                .contentShape(Circle())
         }
-        .menuStyle(.borderlessButton)
-        .menuIndicator(.hidden)
+        .buttonStyle(.plain)
         .fixedSize()
         .onHover { isMoreHovered = $0 }
         .help("更多操作")
         .accessibilityLabel("更多操作")
+    }
+
+    @ViewBuilder
+    private var moreMenuItems: some View {
+        ForEach(viewModel.batchActionGroups, id: \.first?.title) { actions in
+            ForEach(actions, id: \.title) { action in
+                Button(action.title, role: action.destructive ? .destructive : nil, action: action.perform)
+            }
+            Divider()
+        }
+        if viewModel.isPaused {
+            Button("恢复记录") { viewModel.resumeCapture() }
+        } else {
+            Button("暂停记录") { viewModel.onPauseCapture() }
+        }
+        Button("设置…") { viewModel.onOpenSettings() }
+        Divider()
+        Button("清空历史记录", role: .destructive) { confirmClear = true }
+        Divider()
+        Button("退出 Plio") { NSApp.terminate(nil) }
     }
 
     var canActivateSearch: Bool {
