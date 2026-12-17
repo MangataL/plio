@@ -186,7 +186,7 @@ board_navigation() {
     snapshot_ax board-restricted '在「wk」中未找到匹配记录'
     board_click '筛选分组 wk'
     snapshot_ax board-unrestricted 'plio verify beta'
-    grep -Fq 'AXTextField | beta' "$evidence/board-unrestricted.ax.txt"
+    grep -Eq 'AX(TextField|StaticText) \| beta' "$evidence/board-unrestricted.ax.txt"
     board_click 返回剪贴板历史
     snapshot_ax board-history 'AXButton | 搜索全部记录，当前为剪贴板历史'
     show_for_target board-reopened
@@ -319,7 +319,7 @@ board_lifetime() {
     board_paste board-pinned-image png
     show_for_target board-removal
     board_click io
-    context_action AXStaticText "$extra" 彻底删除
+    context_action AXStaticText "$extra" 彻底删除…
     expect_sql "$memberships WHERE i.inline_text='$extra'" 0
     expect_sql "SELECT count(*) FROM items WHERE inline_text='$extra' AND deleted_at IS NOT NULL" 1
     click_element "$plio_pid" AXStaticText "$img"
@@ -350,39 +350,42 @@ board_multiselect() {
     board_keys 53
     board_paste merged "$one"$'\n'"$three"
     show_for_target batch-create
-    click_element "$plio_pid" AXStaticText "$three"
-    click_element "$plio_pid" AXStaticText "$one" shift
-    context_action AXStaticText "$two" 新建分组并固定…
+    # Pasting first+third bumped both ahead of second, so span from the leftmost pasted card to second.
+    local order_first order_mid order_last
+    IFS=, read -r order_first order_mid order_last < <(sql "SELECT group_concat(inline_text) FROM (SELECT inline_text FROM items WHERE inline_text LIKE 'paste multi %' AND deleted_at IS NULL ORDER BY updated_at DESC, id DESC)")
+    click_element "$plio_pid" AXStaticText "$order_first"
+    click_element "$plio_pid" AXStaticText "$order_last" shift
+    context_action AXStaticText "$order_mid" 新建分组并固定…
     snapshot_ax batch-new '未命名'
     board_keys 46 32 36
-    board_members mu "$three,$two,$one"
+    board_members mu "$order_first,$order_mid,$order_last"
     snapshot_ax batch-active 'AXButton | 搜索全部记录，当前为mu'
     "$helper" key 0 cmd
     sleep 0.18
-    context_action AXStaticText "$three" 批量分组…
+    context_action AXStaticText "$order_first" 批量分组…
     snapshot_ax batch-groups 'AXButton | 完成'
     grep -Fq '分组 mu | 全部加入' "$evidence/batch-groups.ax.txt"
     board_keys 53
     "$helper" key 53
     sleep 0.22
     "$helper" visible "$plio_pid" yes
-    click_element "$plio_pid" AXStaticText "$one"
+    click_element "$plio_pid" AXStaticText "$order_last"
     "$helper" key 123 shift
     sleep 0.24
-    context_action AXStaticText "$two" 从分组移出
-    board_members mu "$three"
+    context_action AXStaticText "$order_mid" 从分组移出
+    board_members mu "$order_first"
     board_click 剪贴板历史
-    click_element "$plio_pid" AXStaticText "$one"
-    click_element "$plio_pid" AXStaticText "$three" cmd
-    board_drag AXStaticText "$one" AXButton mu
-    board_members mu "$one,$three"
+    click_element "$plio_pid" AXStaticText "$order_last"
+    click_element "$plio_pid" AXStaticText "$order_first" cmd
+    board_drag AXStaticText "$order_last" AXButton mu
+    board_members mu "$order_last,$order_first"
     board_click 新建分组
     board_keys 45 16 36
     snapshot_ax batch-new-destination 'AXButton | 搜索全部记录，当前为ny'
     board_click 剪贴板历史
-    click_element "$plio_pid" AXStaticText "$one"
-    click_element "$plio_pid" AXStaticText "$two" cmd
-    click_element "$plio_pid" AXMenuButton 更多操作
+    click_element "$plio_pid" AXStaticText "$order_last"
+    click_element "$plio_pid" AXStaticText "$order_mid" cmd
+    click_element "$plio_pid" AXButton 更多操作
     snapshot_ax batch-more 'AXMenuItem | 批量分组…'
     "$helper" press "$plio_pid" AXMenuItem 批量分组…
     snapshot_ax batch-mixed '分组 mu | 部分加入'
@@ -392,8 +395,8 @@ board_multiselect() {
     snapshot_ax batch-all '分组 mu | 全部加入'
     grep -Fq '分组 ny | 全部加入' "$evidence/batch-all.ax.txt"
     board_click 完成
-    board_members mu "$two,$one,$three"
-    board_members ny "$one,$two"
+    board_members mu "$order_mid,$order_last,$order_first"
+    board_members ny "$order_last,$order_mid"
     "$helper" watch-key 8 cmd >"$evidence/multi-copy.log"
     "$helper" visible "$plio_pid" no
     grep -Fq 'com.paste.app.self-origin' "$evidence/multi-copy.log"

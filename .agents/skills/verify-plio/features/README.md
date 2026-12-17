@@ -27,3 +27,4 @@
 - [搜索图片中的文字](image-text.md) E2E-18
 - [Plio Stack 逐条粘贴](paste-stack.md) E2E-20
 - [编辑卡片内容](edit-content.md) E2E-22
+- [应用内正式版更新](updates.md) E2E-23
