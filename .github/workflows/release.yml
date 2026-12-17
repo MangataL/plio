@@ -47,6 +47,10 @@ jobs:
     with:
       version: ${{ needs.prepare.outputs.version }}
       commit: ${{ needs.prepare.outputs.commit }}
+    secrets:
+      PLIO_MACOS_CERT_P12_BASE64: ${{ secrets.PLIO_MACOS_CERT_P12_BASE64 }}
+      PLIO_MACOS_CERT_PASSWORD: ${{ secrets.PLIO_MACOS_CERT_PASSWORD }}
+      PLIO_MACOS_SIGNING_IDENTITY: ${{ secrets.PLIO_MACOS_SIGNING_IDENTITY }}
 
   publish:
     needs: [prepare, build]

@@ -106,7 +106,7 @@ open dist/Plio.app
 
 若每次构建后都需要重新授权，运行 `codesign -d -r- dist/Plio.app`。固定开发签名的 `designated` 行应包含 `io.github.mangatal.plio` 和同一个 `certificate leaf` 指纹。若只显示 `cdhash`，请检查登录钥匙串中是否有可用的签名身份，并确认打开的是刚构建的应用。
 
-GitHub Release 的 macOS 包使用临时签名，未经 Apple 公证。升级后可能需要重新授予辅助功能权限。Windows 包未签名，系统可能提示发布者未知。
+GitHub Release 的 macOS 包支持通过仓库 Secrets（`PLIO_MACOS_CERT_P12_BASE64`、`PLIO_MACOS_CERT_PASSWORD`，可选 `PLIO_MACOS_SIGNING_IDENTITY`，默认 `Paste Local Development`）使用固定个人证书签名，未经 Apple 公证：首次安装仍需允许来自未公证开发者的应用，但授予辅助功能权限后，后续版本更新无需重新授权；未配置证书密钥时回退为临时签名。Windows 包未签名，系统可能提示发布者未知。
 
 Plio 直接创建或打开 v7 数据库。遇到其他版本或已有内容但没有版本号的数据库时，应用会保留原库并提示退出，不会自动迁移或清空数据。
 
