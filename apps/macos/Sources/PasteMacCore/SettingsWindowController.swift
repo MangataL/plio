@@ -1,7 +1,19 @@
 import AppKit
-import ApplicationServices
+@preconcurrency import ApplicationServices
 import PasteCoreBridge
 import SwiftUI
+
+enum AccessibilityPermission {
+    static func isTrusted() -> Bool {
+        AXIsProcessTrusted()
+    }
+
+    @discardableResult
+    static func requestPrompt() -> Bool {
+        let promptKey = kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String
+        return AXIsProcessTrustedWithOptions([promptKey: true] as CFDictionary)
+    }
+}
 
 struct IgnoredAppDisplay: Identifiable {
     let id: String
@@ -32,7 +44,7 @@ final class SettingsViewModel {
     var shortcutRestorePoint: ((GlobalShortcut) -> () throws -> Void)?
     var shortcutWarning: String?
     var shortcutDraft: String
-    var trusted = AXIsProcessTrusted()
+    var trusted = AccessibilityPermission.isTrusted()
     private var resolvedApps: [String: IgnoredAppDisplay] = [:]
 
     init(
@@ -217,7 +229,7 @@ final class SettingsViewModel {
         return IgnoredAppDisplay(id: bundleID, displayName: cleaned, icon: icon)
     }
 
-    func refreshPermission(using isTrusted: () -> Bool = AXIsProcessTrusted) { trusted = isTrusted() }
+    func refreshPermission(using isTrusted: () -> Bool = AccessibilityPermission.isTrusted) { trusted = isTrusted() }
 
     func observePermission(onCheck: (Bool) -> Void = { _ in }) async {
         while !Task.isCancelled {
@@ -252,7 +264,6 @@ extension UInt8 {
 
 @MainActor final class SettingsWindowController: NSObject, NSWindowDelegate {
     private let window: NSWindow
-    private var permissionGuide: AccessibilityDragPanel?
     private var permissionTask: Task<Void, Never>?
     private var refreshTask: Task<Void, Never>?
     private var storageRefreshTask: Task<Void, Never>?
@@ -284,34 +295,26 @@ extension UInt8 {
     }
 
     func openAccessibilitySettings(
-        isTrusted: () -> Bool = AXIsProcessTrusted,
+        isTrusted: () -> Bool = AccessibilityPermission.isTrusted,
+        requestPrompt: () -> Bool = AccessibilityPermission.requestPrompt,
         open: (URL) -> Bool = NSWorkspace.shared.open
     ) throws {
         model.refreshPermission(using: isTrusted)
         guard !model.trusted else { return }
+        if requestPrompt() {
+            model.refreshPermission(using: { true })
+            return
+        }
         guard open(HUDNotice.accessibilitySettingsURL) else {
             throw SettingsFailure.settingsUnavailable
         }
-        presentPermissionGuide(for: Bundle.main.bundleURL)
-    }
-
-    private func presentPermissionGuide(for url: URL) {
-        guard url.pathExtension == "app" else { return }
-        let guide = permissionGuide ?? AccessibilityDragPanel(bundleURL: url)
-        permissionGuide = guide
-        guide.position(near: window.screen)
-        guide.orderFrontRegardless()
     }
 
     func show() {
         permissionTask?.cancel()
         model.refreshPermission()
-        permissionTask = Task { [weak self, model] in
-            await model.observePermission { trusted in
-                guard let self, let guide = self.permissionGuide, guide.isVisible else { return }
-                if trusted { guide.orderOut(nil) }
-                else { guide.position(near: self.window.screen) }
-            }
+        permissionTask = Task { [model] in
+            await model.observePermission()
         }
         refreshTask?.cancel()
         let draft = model.settings.shortcut ?? "⇧⌘V"
@@ -390,7 +393,6 @@ extension UInt8 {
         permissionTask?.cancel()
         refreshTask?.cancel()
         storageRefreshTask?.cancel()
-        permissionGuide?.orderOut(nil)
     }
 
     func close() {

@@ -104,7 +104,7 @@ public final class PasteExecutor {
     private let sendToTarget: @MainActor (pid_t) throws -> Void
 
     init(engine: PasteEngine, board: NSPasteboard, monitor: ClipboardMonitor,
-         isTrusted: @escaping () -> Bool = AXIsProcessTrusted,
+         isTrusted: @escaping () -> Bool = AccessibilityPermission.isTrusted,
          frontmostPID: @escaping @MainActor () -> pid_t? = SourceApplication.frontmostPID,
          readDetail: ((String) async throws -> ItemDetail)? = nil,
          sendPaste: @escaping @MainActor () throws -> Void = PasteExecutor.sendCommandV,

@@ -148,7 +148,7 @@ jobs:
           rustup default stable-x86_64-pc-windows-msvc
           rustup component add rustfmt clippy
       - name: Test and verify the self-contained EXE
-        run: ./scripts/check-windows.ps1
+        run: ./scripts/check-windows.ps1 -CI
         env:
           # Match the test host's software renderer on the non-interactive runner.
           WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: --disable-gpu

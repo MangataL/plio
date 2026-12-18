@@ -562,13 +562,6 @@ import Testing
     #expect(try store.engine.getSettings().ignoredApps == [ids[1]])
 }
 
-@MainActor @Test func permissionGuideStaysInsideVisibleScreen() throws {
-    let screen = try #require(NSScreen.main)
-    let panel = AccessibilityDragPanel(bundleURL: Bundle.main.bundleURL)
-    panel.position(near: screen)
-    #expect(NSScreen.screens.contains { $0.visibleFrame.contains(panel.frame) })
-}
-
 @MainActor @Test func previewSharingCanBeDisabledAndEnabledAgain() {
     let preview = PreviewPanelController()
     preview.applySharingType(.none)
@@ -633,13 +626,46 @@ import Testing
     let model = SettingsViewModel(engine: store.engine, settings: try store.engine.getSettings(),
                                   register: { _ in }, login: { _ in })
     let settings = SettingsWindowController(model: model, history: HistoryClearAction(clear: {}, onError: { _ in }))
+    var events: [String] = []
     var opened: [URL] = []
-    let open: (URL) -> Bool = { opened.append($0); return false }
-    try settings.openAccessibilitySettings(isTrusted: { true }, open: open)
-    #expect(opened.isEmpty && model.trusted)
-    #expect(throws: (any Error).self) {
-        try settings.openAccessibilitySettings(isTrusted: { false }, open: open)
+    let open: (URL) -> Bool = {
+        events.append("open")
+        opened.append($0)
+        return false
     }
+
+    try settings.openAccessibilitySettings(
+        isTrusted: { true },
+        requestPrompt: {
+            events.append("prompt")
+            return false
+        },
+        open: open
+    )
+    #expect(events.isEmpty && opened.isEmpty && model.trusted)
+
+    try settings.openAccessibilitySettings(
+        isTrusted: { false },
+        requestPrompt: {
+            events.append("prompt")
+            return true
+        },
+        open: open
+    )
+    #expect(events == ["prompt"] && opened.isEmpty && model.trusted)
+
+    events.removeAll()
+    #expect(throws: (any Error).self) {
+        try settings.openAccessibilitySettings(
+            isTrusted: { false },
+            requestPrompt: {
+                events.append("prompt")
+                return false
+            },
+            open: open
+        )
+    }
+    #expect(events == ["prompt", "open"])
     #expect(opened == [HUDNotice.accessibilitySettingsURL])
     #expect(!model.trusted)
 }

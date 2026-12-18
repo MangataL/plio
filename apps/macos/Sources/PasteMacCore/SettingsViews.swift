@@ -717,7 +717,10 @@ struct SettingsView: View {
 
     private var permissionsContent: some View {
         SettingsGroupCard(title: nil) {
-            SettingsRow(title: "辅助功能") {
+            SettingsRow(
+                title: "辅助功能",
+                subtitle: "用于将选中的历史记录自动粘贴到当前应用"
+            ) {
                 if model.trusted {
                     Label("已授权", systemImage: "checkmark.circle.fill")
                         .foregroundStyle(.green)
@@ -726,6 +729,31 @@ struct SettingsView: View {
                         .buttonStyle(.glassProminent)
                         .accessibilityHint("辅助功能未授权")
                 }
+            }
+
+            if !model.trusted {
+                SettingsRowDivider()
+
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("授权步骤")
+                        .font(.callout.weight(.medium))
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("1. 点击上方「授权…」打开系统设置。")
+                        Text("2. 点击列表左下角「+」，选择 Plio.app；若提示选择权限范围，选择「覆盖系统保护」。")
+                        Text("3. 在弹出的确认页中，将所有项目右侧的「好」全部点完，再点击左下角「允许系统与 App 保护覆盖」。")
+                    }
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+
+                    Text("Plio 仅使用此权限向当前应用发送 ⌘V 完成自动粘贴，不会访问照片、信息或浏览记录。")
+                        .font(.caption)
+                        .foregroundStyle(.tertiary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.top, 2)
+                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 12)
             }
         }
     }

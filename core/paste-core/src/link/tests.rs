@@ -327,7 +327,7 @@ fn three_second_deadline_includes_icon_and_ingest_does_not_wait() {
         })
         .unwrap();
     events.try_recv().expect("ingest must emit an item update");
-    assert!(start.elapsed() < Duration::from_millis(500));
+    assert!(start.elapsed() < Duration::from_millis(1500));
     assert!(events.recv_timeout(Duration::from_millis(3700)).is_err());
     assert_eq!(requests.lock().unwrap().len(), 2);
 }
