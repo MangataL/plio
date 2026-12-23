@@ -140,6 +140,8 @@ pub struct SettingsPatch {
     #[uniffi(default = None)]
     pub always_paste_plain_text: Option<bool>,
     #[uniffi(default = None)]
+    pub keep_panel_open_after_adding_to_stack: Option<bool>,
+    #[uniffi(default = None)]
     pub quick_paste_modifier: Option<QuickPasteModifier>,
     #[uniffi(default = None)]
     pub plain_text_key: Option<PlainTextModifier>,
@@ -327,6 +329,7 @@ impl PasteEngine {
             stack_shortcut: patch.stack_shortcut.map(ShortcutChange::into_override),
             paste_mode: patch.paste_mode,
             always_paste_plain_text: patch.always_paste_plain_text,
+            keep_panel_open_after_adding_to_stack: patch.keep_panel_open_after_adding_to_stack,
             quick_paste_modifier: patch.quick_paste_modifier,
             plain_text_key: patch.plain_text_key,
             ignore_concealed: patch.ignore_concealed,
@@ -470,6 +473,7 @@ mod tests {
                     value: "cmd+k".into(),
                 }),
                 always_paste_plain_text: Some(true),
+                keep_panel_open_after_adding_to_stack: Some(true),
                 ..Default::default()
             })
             .unwrap();
@@ -485,6 +489,7 @@ mod tests {
         let saved = open().get_settings().unwrap();
         assert!(saved.shortcut.is_none());
         assert!(saved.always_paste_plain_text);
+        assert!(saved.keep_panel_open_after_adding_to_stack);
     }
 
     #[test]

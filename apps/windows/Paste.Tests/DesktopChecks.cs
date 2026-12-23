@@ -240,6 +240,28 @@ internal static partial class Program
     private static StackWindow CheckStack(DesktopHost host, Card text, Card work, Card color)
     {
         var panel = host.Panel!;
+        var keep = host.SaveAsync(new { keep_panel_open_after_adding_to_stack = true });
+        Until(() => keep.IsCompletedSuccessfully, "enable continuous Stack additions");
+        var cards = panel.Deck.Items.OfType<Card>().ToArray();
+        panel.Selection.Single(cards[3].Id);
+        panel.Selection.Toggle(cards[0].Id);
+        panel.AddToStack();
+        Check(panel.IsPresented && !panel.Selection.Multiple && panel.FocusedCard == cards[1] &&
+              !host.AutomaticStack, "advance from the focused card after a batch");
+        RaiseKey(panel, Key.Space);
+        var preview = Application.Current.Windows.OfType<PreviewWindow>().Single();
+        Check(preview.Pane is { Active: true }, "preview the next Stack card");
+        panel.AddToStack();
+        Check(preview.Pane is not { Active: true } && panel.IsPresented && panel.FocusedCard == cards[2],
+              "retire the old preview before advancing to the next card");
+        Check(host.Stack.Entries.Select(e => e.Card?.Id).SequenceEqual(new[] { cards[3].Id, cards[0].Id, cards[1].Id }),
+              "consecutive Stack additions keep their order");
+        panel.Selection.Single(cards[^1].Id);
+        panel.AddToStack();
+        Check(panel.IsPresented && panel.FocusedCard == cards[^1], "stop at the last card");
+        host.Stack.End();
+        var close = host.SaveAsync(new { keep_panel_open_after_adding_to_stack = false });
+        Until(() => close.IsCompletedSuccessfully, "restore closing after Stack additions");
         panel.Selection.Single(text.Id);
         panel.Selection.Toggle(work.Id);
         panel.AddToStack();

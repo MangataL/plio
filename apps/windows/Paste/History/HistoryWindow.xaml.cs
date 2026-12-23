@@ -503,7 +503,13 @@ internal partial class HistoryWindow : Window
         if (Draft != null || modal || Editing) return;
         var selected = Selected;
         if (selected.Length == 0) { Host.Notice("请先选择卡片"); return; }
-        Host.AddToStack(selected);
+        if (!Host.AddToStack(selected)) return;
+        if (Host.Settings.KeepPanelOpenAfterAddingToStack)
+        {
+            ClosePreview();
+            StepCard(1, false);
+        }
+        else Dismiss();
     }
 
     private async void Deliver(bool plain = false, bool copy = false, int? slotIndex = null,

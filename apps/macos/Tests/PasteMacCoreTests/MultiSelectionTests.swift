@@ -42,6 +42,42 @@ struct MultiSelectionTests {
         #expect(!model.focusState.isVisible)
     }
 
+    @Test func keepingPanelOpenStepsFromStackFocusWithoutLosingSearch() async throws {
+        let model = try await panel()
+        defer { model.closePanel() }
+        model.dispatch(.activateSearch(initialText: "sample"))
+        await model.queryTask?.value
+        var settings = try await source.getSettings()
+        settings.keepPanelOpenAfterAddingToStack = true
+        model.applySettings(settings)
+        var batches = [[String]]()
+        model.onAddToStack = { cards in batches.append(cards.map(\.id)); return true }
+        model.selectCard("four")
+        model.selectCard("one", toggling: true)
+        model.addToStack()
+        #expect(model.selectedCardIDs == ["two"])
+        #expect(model.scrollTarget?.cardID == "two")
+        let owner = UUID()
+        model.dragCoordinator.updateCardStripViewport(CGRect(x: 0, y: 0, width: 500, height: 150), owner: owner)
+        model.dragCoordinator.updateCardSlot(.init(slotIndex: 2, frame: CGRect(x: 300, y: 0, width: 140, height: 140)),
+                                             for: "three", owner: owner)
+        let before = model.scrollTarget
+        model.addToStack()
+        #expect(model.selectedCardIDs == ["three"])
+        #expect(model.scrollTarget == before)
+        model.addToStack(cardID: "one")
+        #expect(model.selectedCardIDs == ["two"])
+        model.addToStack(cardID: "four")
+        #expect(model.selectedCardIDs == ["four"])
+        #expect(batches == [["four", "one"], ["two"], ["one"], ["four"]])
+        #expect(model.focusState.searchState?.isEditing == true)
+        #expect(model.focusState.searchState?.query == "sample")
+        model.onAddToStack = { _ in false }
+        model.selectCard("two", toggling: true)
+        model.addToStack()
+        #expect(model.selectedCardIDs == ["four", "two"])
+    }
+
     @Test func stackUsesContextCardAndAllowsRejectedHandoffToKeepPanelOpen() async throws {
         let model = try await panel()
         defer { model.closePanel() }
@@ -70,21 +106,31 @@ struct MultiSelectionTests {
         try await waitUntil { root.layoutSubtreeIfNeeded(); return findSource(root) != nil && model.isCurrentPageReady }
         var batches = [[String]]()
         model.onAddToStack = { cards in batches.append(cards.map(\.id)); return false }
-        func invokeMenu() throws {
+        var shortcut = try HotkeyShortcut.parse("⇧⌘C")
+        model.stackShortcut = { shortcut }
+        func invokeMenu(key: String, modifiers: NSEvent.ModifierFlags) throws {
             let view = try #require(findSource(root))
             let event = try #require(NSEvent.mouseEvent(
                 with: .rightMouseDown, location: .zero, modifierFlags: [], timestamp: 0,
                 windowNumber: view.window?.windowNumber ?? 0, context: nil, eventNumber: 0, clickCount: 1, pressure: 1
             ))
             let menu = try #require(view.menu(for: event))
+            if model.multipleSelection == nil {
+                let preview = try #require(menu.item(withTitle: "预览"))
+                #expect(preview.keyEquivalent == " ")
+                #expect(preview.keyEquivalentModifierMask.isEmpty)
+            }
             let action = menu.indexOfItem(withTitle: "加入 Plio Stack")
             try #require(action >= 0)
+            #expect(menu.items[action].keyEquivalent == key)
+            #expect(menu.items[action].keyEquivalentModifierMask == modifiers)
             menu.performActionForItem(at: action)
         }
-        try invokeMenu()
+        try invokeMenu(key: "c", modifiers: [.shift, .command])
+        shortcut = try HotkeyShortcut.parse("ctrl+opt+k")
         model.selectCard("three")
         model.selectCard("two", toggling: true)
-        try invokeMenu()
+        try invokeMenu(key: "k", modifiers: [.control, .option])
         #expect(batches == [["two"], ["three", "two"]])
     }
 

@@ -266,7 +266,9 @@ internal partial class SettingsWindow : Window
                 [("paste_to_active_app", "粘贴到当前应用"), ("copy_to_clipboard", "复制到剪贴板")],
                 v => host.SaveAsync(new { paste_mode = v }))),
             Row("始终以纯文本粘贴", "去掉富文本格式，文件会转换为路径",
-                Switch(Prefs.AlwaysPastePlainText, v => host.SaveAsync(new { always_paste_plain_text = v }))));
+                Switch(Prefs.AlwaysPastePlainText, v => host.SaveAsync(new { always_paste_plain_text = v }))),
+            Row("加入 Plio Stack 后保持历史面板打开", "自动选中下一张卡片，方便连续加入",
+                Switch(Prefs.KeepPanelOpenAfterAddingToStack, v => host.SaveAsync(new { keep_panel_open_after_adding_to_stack = v }))));
         Group("外观",
             Row("主题", null, Pick(host.Windows.Theme, [("system", "跟随系统"), ("light", "浅色"), ("dark", "深色")],
                 v => host.SaveWindowsAsync(host.Windows with { Theme = v }))),
@@ -346,7 +348,8 @@ internal partial class SettingsWindow : Window
         reset.Margin = new(6, 0, 0, 0);
         box.Children.Add(reset);
         var detail = !host.Registered(action) ? "快捷键未注册，请更换组合" :
-            history && active != Prefs.HistoryKeys ? "默认快捷键已占用，正在使用备用键" : "点击组合键可重新录制";
+            !history ? "面板内加入选中卡片，面板外启动、暂停或继续" :
+            active != Prefs.HistoryKeys ? "默认快捷键已占用，正在使用备用键" : "点击组合键可重新录制";
         return Row(name, detail, box);
     }
 

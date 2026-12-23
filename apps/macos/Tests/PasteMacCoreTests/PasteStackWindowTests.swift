@@ -5,6 +5,43 @@ import Testing
 
 @MainActor
 struct PasteStackWindowTests {
+    @Test func consecutiveStackShortcutsKeepBothWindowsAndAdvanceWithinPinboard() async throws {
+        _ = NSApplication.shared
+        let store = try TestStore()
+        let board = NSPasteboard.withUniqueName()
+        defer { board.releaseGlobally(); try? store.remove() }
+        let settings = try store.engine.updateSettings(patch: .init(keepPanelOpenAfterAddingToStack: true))
+        let app = try AppCoordinator(dataDirectory: store.dir, board: board)
+        defer { app.stop() }
+        var ids = [String]()
+        for text in ["first", "second", "third"] {
+            let snapshot = RawClipboardSnapshot(sourceAppId: "editor", sourceAppName: "E", text: text)
+            guard case let .inserted(card) = try app.engine.ingest(snapshot: snapshot) else {
+                Issue.record("缺少测试卡片")
+                return
+            }
+            ids.append(card.id)
+        }
+        let group = try app.engine.createPinboardWithItems(name: "Stack", color: .blue, itemIds: ids)
+        let model = app.panelViewModel
+        model.applySettings(settings)
+        app.togglePanel()
+        try await waitUntil { model.isCurrentPageReady && model.pinboards.contains { $0.id == group.id } }
+        model.dispatch(.selectDeck(.pinboard(id: group.id)))
+        try await waitUntil { model.isCurrentPageReady && model.cards.count == 3 }
+        let order = model.cards.map(\.id)
+        model.selectCard(order[0])
+        let version = board.changeCount
+        app.invokeShortcut(.stack)
+        app.invokeShortcut(.stack)
+        try await waitUntil { NSApp.windows.contains { $0.title == "Plio Stack" && $0.isVisible } }
+        #expect(app.panel?.isVisible == true && model.focusState.isVisible)
+        #expect(model.activeDeck == .pinboard(id: group.id))
+        #expect(model.selectedCardIDs == [order[2]])
+        #expect(app.stack.session.entries.compactMap { $0.card?.id } == Array(order.prefix(2)))
+        #expect(!app.stack.session.plain && !app.stack.armed && board.changeCount == version)
+    }
+
     @Test func openStackLoadsPersistedFaviconWhenHistoryIsHidden() async throws {
         _ = NSApplication.shared
         let store = try TestStore()

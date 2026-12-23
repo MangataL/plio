@@ -5,6 +5,7 @@ import SwiftUI
 struct BatchAction {
     let title: String
     let destructive: Bool
+    let shortcut: KeyboardShortcut?
     let perform: () -> Void
 }
 
@@ -16,9 +17,9 @@ extension PanelViewModel {
               let cards = selectedCards(matching: selection.ids) else { return [] }
         let ids = selection.ids
         let isCurrent = cardInteractionCheck(id: selection.focus, version: page.version)
-        func action(_ title: String, destructive: Bool = false,
+        func action(_ title: String, destructive: Bool = false, shortcut: KeyboardShortcut? = nil,
                     _ body: @escaping (PanelViewModel) -> Void) -> BatchAction {
-            BatchAction(title: title, destructive: destructive) { [weak self] in
+            BatchAction(title: title, destructive: destructive, shortcut: shortcut) { [weak self] in
                 guard let self, isCurrent(), selectedCards(matching: ids) != nil else { return }
                 body(self)
             }
@@ -28,7 +29,7 @@ extension PanelViewModel {
         var clipboard = [
             action(textual ? "合并粘贴" : "批量粘贴") { $0.pasteSelection() },
             action("复制") { $0.pasteSelection(copyOnly: true) },
-            action("加入 Plio Stack") { $0.addToStack() }
+            action("加入 Plio Stack", shortcut: stackShortcut()?.menuShortcut) { $0.addToStack() }
         ]
         if textual {
             clipboard.append(action("合并预览…") { $0.dispatch(.openModal(.batch(.preview(ids: ids)))) })

@@ -430,6 +430,7 @@ pub struct Settings {
     pub stack_shortcut: Option<String>,
     pub paste_mode: PasteMode,
     pub always_paste_plain_text: bool,
+    pub keep_panel_open_after_adding_to_stack: bool,
     pub quick_paste_modifier: QuickPasteModifier,
     pub plain_text_key: PlainTextModifier,
     pub ignore_concealed: bool,
@@ -453,6 +454,7 @@ impl Default for Settings {
             stack_shortcut: None,
             paste_mode: PasteMode::PasteToActiveApp,
             always_paste_plain_text: false,
+            keep_panel_open_after_adding_to_stack: false,
             quick_paste_modifier: QuickPasteModifier::Command,
             plain_text_key: PlainTextModifier::Shift,
             ignore_concealed: true,
@@ -488,6 +490,7 @@ pub struct SettingsPatch {
     pub stack_shortcut: Option<Option<String>>,
     pub paste_mode: Option<PasteMode>,
     pub always_paste_plain_text: Option<bool>,
+    pub keep_panel_open_after_adding_to_stack: Option<bool>,
     pub quick_paste_modifier: Option<QuickPasteModifier>,
     pub plain_text_key: Option<PlainTextModifier>,
     pub ignore_concealed: Option<bool>,
@@ -514,6 +517,9 @@ impl SettingsPatch {
             always_paste_plain_text: self
                 .always_paste_plain_text
                 .unwrap_or(old.always_paste_plain_text),
+            keep_panel_open_after_adding_to_stack: self
+                .keep_panel_open_after_adding_to_stack
+                .unwrap_or(old.keep_panel_open_after_adding_to_stack),
             quick_paste_modifier: self
                 .quick_paste_modifier
                 .unwrap_or(old.quick_paste_modifier),

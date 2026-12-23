@@ -474,7 +474,10 @@ struct ContentEditorTests {
         defer { deck.hide(animated: false) }
         let editor = try await edit(deck)
         editor.textView.insertText("draft", replacementRange: editor.textView.selectedRange())
-        for show in [false, true, false] {
+        let selection = NSRange(location: 1, length: 3)
+        editor.textView.setSelectedRange(selection)
+        let frame = editor.window.frame
+        for show in [false, true, false, true] {
             deck.viewModel.applySettings(try store.engine.updateSettings(patch: .init(showDuringScreenSharing: show)))
             #expect(editor.window.sharingType == (show ? .readOnly : .none))
             #expect(editor.window.parent === deck.searchField.window)
@@ -482,7 +485,11 @@ struct ContentEditorTests {
             #expect(editor.window.isKeyWindow)
             #expect(editor.window.firstResponder === editor.textView)
             #expect(editor.textView.string == "drafttext")
+            #expect(editor.textView.selectedRange() == selection)
+            #expect(editor.window.frame == frame)
         }
+        editor.window.sendEvent(try key(kVK_Escape, "\u{1b}", []))
+        #expect(deck.editor == nil && deck.isVisible)
     }
 
     @Test func caretFormattingSearchFocusAndConflict() async throws {

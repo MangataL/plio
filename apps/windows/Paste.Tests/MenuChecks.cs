@@ -222,6 +222,9 @@ internal static partial class Program
         var unpinned = RightClick(panel.Deck.Items.OfType<Card>().First(c => c.Kind == "image"));
         Check(Titles(unpinned).SequenceEqual(["粘贴", "加入 Plio Stack", "预览", "|", "编辑", "固定到", "重命名…", "删除"]),
             "image menu has edit, no plain paste and no permanent delete in history");
+        var stackKeys = panel.Host.Registered(Gesture.Stack) ? panel.Host.StackKeys : "";
+        Check(Command(unpinned, "加入 Plio Stack").InputGestureText == stackKeys, "single Stack shortcut");
+        Check(Command(unpinned, "预览").InputGestureText == "Space", "preview shortcut while browsing");
         var groups = Command(unpinned, "固定到");
         var popup = OpenChild(groups);
         Picture(popup, "pins-unchecked");
@@ -269,6 +272,7 @@ internal static partial class Program
             "删除", "|", "全选", "取消多选" };
         menu = More();
         Check(Titles(menu).SequenceEqual(batch.Append("|").Concat(controls)), "multi-selection More prepends batch actions");
+        Check(Command(menu, "加入 Plio Stack").InputGestureText == stackKeys, "batch Stack shortcut");
         Picture(menu, "more-batch");
         panel.Refresh();
         Until(() => panel.PageLoad.IsCompletedSuccessfully, "metadata refresh with menu open");

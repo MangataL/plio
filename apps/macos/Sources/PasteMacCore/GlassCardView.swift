@@ -486,9 +486,19 @@ struct GlassCardView: View {
             )
     }
 
-    private func menuItem(_ title: String, action: @escaping () -> Void) -> NSMenuItem {
+    private func menuItem(_ title: String, shortcut: KeyboardShortcut? = nil, action: @escaping () -> Void) -> NSMenuItem {
         let isCurrent = model.cardInteractionCheck(id: card.id, version: pageVersion)
-        return CardMenuItem(title) { if isCurrent() { action() } }
+        let item = CardMenuItem(title) { if isCurrent() { action() } }
+        if let shortcut {
+            item.keyEquivalent = String(shortcut.key.character)
+            var flags: NSEvent.ModifierFlags = []
+            if shortcut.modifiers.contains(.control) { flags.insert(.control) }
+            if shortcut.modifiers.contains(.option) { flags.insert(.option) }
+            if shortcut.modifiers.contains(.shift) { flags.insert(.shift) }
+            if shortcut.modifiers.contains(.command) { flags.insert(.command) }
+            item.keyEquivalentModifierMask = flags
+        }
+        return item
     }
 
     private func pinMenuItem() -> NSMenuItem {
@@ -516,7 +526,9 @@ struct GlassCardView: View {
         if let selection = model.multipleSelection, selection.members.contains(card.id) {
             for actions in model.batchActionGroups {
                 if menu.items.count > 0 { menu.addItem(.separator()) }
-                for action in actions { menu.addItem(menuItem(action.title, action: action.perform)) }
+                for action in actions {
+                    menu.addItem(menuItem(action.title, shortcut: action.shortcut, action: action.perform))
+                }
             }
             return menu
         }
@@ -542,8 +554,12 @@ struct GlassCardView: View {
         if card.kind != .image {
             menu.addItem(menuItem("粘贴为纯文本") { model.pasteCard(id: card.id, plainText: true) })
         }
-        menu.addItem(menuItem("加入 Plio Stack") { model.addToStack(cardID: card.id) })
-        menu.addItem(menuItem("预览") { model.dispatch(.requestPreview(cardID: card.id)) })
+        menu.addItem(menuItem("加入 Plio Stack", shortcut: model.stackShortcut()?.menuShortcut) {
+            model.addToStack(cardID: card.id)
+        })
+        menu.addItem(menuItem("预览", shortcut: KeyboardShortcut(.space, modifiers: [])) {
+            model.dispatch(.requestPreview(cardID: card.id))
+        })
         if card.kind == .link { menu.addItem(menuItem("在浏览器中打开") { model.openLink(cardID: card.id) }) }
         if card.kind == .files { menu.addItem(menuItem("在 Finder 中显示") { model.revealInFinder(cardID: card.id) }) }
     }
