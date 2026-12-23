@@ -9,7 +9,8 @@ internal record Preferences(
     string? Shortcut, string? StackShortcut, string PasteMode, bool AlwaysPastePlainText,
     string QuickPasteModifier, string PlainTextKey, bool IgnoreConcealed,
     bool IgnoreTransient, bool ShowDuringScreenSharing, bool IgnoredAppsInitialized,
-    bool AutoCheckUpdates = true, string? SkippedUpdateVersion = null)
+    bool AutoCheckUpdates = true, string? SkippedUpdateVersion = null,
+    bool KeepPanelOpenAfterAddingToStack = false)
 {
     public const string DefaultHistory = "Ctrl+Shift+V";
     public const string DefaultStack = "Ctrl+Shift+C";

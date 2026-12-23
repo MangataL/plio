@@ -72,13 +72,14 @@ internal partial class HistoryWindow
             popup.Items.Add(item);
         }
 
+        var stackKeys = Host.Registered(Gesture.Stack) ? Host.StackKeys : null;
         var batch = selected.Length > 1;
         if (batch)
         {
             var textual = selected.All(c => c.IsText);
             Add(textual ? "合并粘贴" : "批量粘贴", () => Deliver());
             Add("复制", () => Deliver(copy: true));
-            Add("加入 Plio Stack", AddToStack);
+            Add("加入 Plio Stack", AddToStack, stackKeys);
             if (textual) Add("合并预览…", () => ShowMergedPreview(ids));
             popup.Items.Add(new Separator());
             if (Boards.Length > 0) Add("批量分组…", () => ShowBatchBoards(selected));
@@ -90,7 +91,7 @@ internal partial class HistoryWindow
             var card = selected[0];
             Add("粘贴", () => Deliver());
             if (card.Kind != "image") Add("粘贴为纯文本", () => Deliver(plain: true));
-            Add("加入 Plio Stack", AddToStack);
+            Add("加入 Plio Stack", AddToStack, stackKeys);
             Add("预览", TogglePreview);
             if (card.Kind is "files" or "link")
                 Add(card.Kind == "link" ? "在浏览器中打开" : "在资源管理器中显示", () => OpenExternal(card));

@@ -233,13 +233,13 @@ internal sealed class DesktopHost : IDisposable
         Stack.Toggle();
     }
 
-    public void AddToStack(Card[] cards)
+    public bool AddToStack(Card[] cards)
     {
-        if (cards.Length == 0 || clearing) return;
+        if (cards.Length == 0 || clearing) return false;
         monitor.Changed();
-        Panel?.Dismiss();
         Stack.Add(cards);
         if (State.Paused) Stack.Pause("记录已暂停");
+        return true;
     }
 
     private bool closingStack;

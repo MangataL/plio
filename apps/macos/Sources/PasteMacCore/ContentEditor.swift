@@ -31,7 +31,7 @@ private extension NSTextView {
 
 @MainActor
 final class ContentEditor: NSObject, NSTextViewDelegate {
-    let window = PasteNonActivatingPanel(contentRect: .zero)
+    private(set) var window = PasteNonActivatingPanel(contentRect: .zero)
     private(set) lazy var textView: NSTextView = DraftTextView(usingTextLayoutManager: true)
     let saveButton = NSButton(title: "保存", target: nil, action: nil)
     let message = NSTextField(labelWithString: "")
@@ -84,12 +84,6 @@ final class ContentEditor: NSObject, NSTextViewDelegate {
             for: parent.screen?.visibleFrame ?? parent.frame, size: size, avoidingPanelFrame: parent.frame
         )
         window.setFrame(frame, display: false)
-        window.hasShadow = true
-        window.isMovable = true
-        window.isMovableByWindowBackground = true
-        window.sharingType = parent.sharingType
-        window.interceptKey = { [weak self] event in self?.handle(event) ?? false }
-        window.onCommandKey = window.interceptKey
         let glass = NSGlassEffectView(frame: NSRect(origin: .zero, size: frame.size))
         glass.cornerRadius = 17
         let body = NSView(frame: glass.bounds)
@@ -103,7 +97,6 @@ final class ContentEditor: NSObject, NSTextViewDelegate {
             addTextView(to: body, area: area)
             // Keep the visible content in place until the versioned read enables editing.
             if let detail = preview?.detail { showText(detail) }
-            window.initialFirstResponder = textView
         }
         message.frame = NSRect(x: 14, y: 10, width: body.bounds.width - 28, height: 18)
         message.textColor = .systemRed
@@ -112,6 +105,35 @@ final class ContentEditor: NSObject, NSTextViewDelegate {
         body.addSubview(message)
         glass.contentView = body
         window.contentView = glass
+        attach(to: parent)
+    }
+
+    func syncSharing(with parent: NSPanel) {
+        if window.sharingType != parent.sharingType { window.sharingType = parent.sharingType }
+        guard window.parent !== parent || window.sharingType != parent.sharingType else { return }
+        // AppKit may keep a window private after sharing is re-enabled. Move the
+        // existing views so the draft and in-flight load stay with the editor.
+        window.parent?.removeChildWindow(window)
+        if window.sharingType != parent.sharingType {
+            let replacement = PasteNonActivatingPanel(contentRect: window.frame)
+            replacement.title = window.title
+            let content = window.contentView
+            window.contentView = nil
+            window.orderOut(nil)
+            replacement.contentView = content
+            window = replacement
+        }
+        attach(to: parent)
+    }
+
+    private func attach(to parent: NSPanel) {
+        window.hasShadow = true
+        window.isMovable = true
+        window.isMovableByWindowBackground = true
+        window.sharingType = parent.sharingType
+        window.interceptKey = { [weak self] event in self?.handle(event) ?? false }
+        window.onCommandKey = window.interceptKey
+        if imageDraft == nil { window.initialFirstResponder = textView }
         parent.addChildWindow(window, ordered: .above)
         window.level = PanelLayoutGeometry.hudWindowLevel
         window.makeKeyAndOrderFront(nil)

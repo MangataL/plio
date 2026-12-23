@@ -309,6 +309,20 @@ struct SettingsView: View {
                     .toggleStyle(.switch)
                     .accessibilityLabel("始终以纯文本粘贴")
                 }
+
+                SettingsRowDivider()
+
+                SettingsRow(
+                    title: "加入 Plio Stack 后保持历史面板打开",
+                    subtitle: "自动选中下一张卡片，方便连续加入"
+                ) {
+                    Toggle("", isOn: binding(\.keepPanelOpenAfterAddingToStack) {
+                        try model.save(.init(keepPanelOpenAfterAddingToStack: $0))
+                    })
+                    .labelsHidden()
+                    .toggleStyle(.switch)
+                    .accessibilityLabel("加入 Plio Stack 后保持历史面板打开")
+                }
             }
 
             SettingsGroupCard(title: "历史记录") {
@@ -456,7 +470,7 @@ struct SettingsView: View {
 
     private var stackShortcutHint: String {
         let batch = GlobalShortcut.allowsStackPasteAll(in: model.settings) ? "，⌃⌥⌘V 全部粘贴" : ""
-        return "⌘V 逐条粘贴\(batch)。再按启动键暂停或继续"
+        return "面板内加入选中卡片，面板外启动、暂停或继续。⌘V 逐条粘贴\(batch)"
     }
 
     private func shortcutRow(_ action: GlobalShortcut) -> some View {

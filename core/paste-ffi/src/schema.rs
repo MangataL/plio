@@ -367,6 +367,8 @@ struct Settings {
     stack_shortcut: Option<String>,
     paste_mode: PasteMode,
     always_paste_plain_text: bool,
+    #[uniffi(default = false)]
+    keep_panel_open_after_adding_to_stack: bool,
     quick_paste_modifier: QuickPasteModifier,
     plain_text_key: PlainTextModifier,
     ignore_concealed: bool,

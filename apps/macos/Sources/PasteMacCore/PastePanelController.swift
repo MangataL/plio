@@ -172,7 +172,7 @@ public final class PastePanelController {
         let sharingType: NSWindow.SharingType = settings.showDuringScreenSharing ? .readOnly : .none
         applySharingType(sharingType)
         previewController?.applySharingType(sharingType)
-        editor?.window.sharingType = sharingType
+        editor?.syncSharing(with: panel)
         hudController.setSharingType(sharingType)
     }
 

@@ -24,6 +24,7 @@
 
 ## 留证与注意事项
 
+- **补充窗口自动化测试**。运行 `swift test --package-path apps/macos --no-parallel --filter 'MultiSelectionTests|PasteStack|ContentEditorTests'`。`screenSharingChangesKeepTheDraftWithItsDeck` 在独立编辑窗口反复切换共享设置，断言窗口可见、归属、位置、草稿、选区和焦点保持。实际共享画面仍需桌面验收。
 - 记录单窗截图、焦点、剪贴板版本、隔离库前后值及 `target-B.jsonl`。仅为单窗留证在隔离设置中临时开启「在屏幕共享期间显示」，结束时恢复。保留输入源和面板高度原值，跟踪每次重启的 PID，退出前停止额外实例。
 - 搜索框聚焦时空格会输入查询字符。原始复制样本可能已有粗体，切换前先看状态。链接补全前标题行可能是完整网址，统计队列副本时按独立域名行计数。
 - U+2029 可出现在 JSON 字符串中。按 LF 读取收件日志，原样留存后将该字符转义为 `\u2029` 并逐条核对解码等价，避免清理时被 `splitlines()` 误拆。退出后核对 `clipboard_restored=true` 和 `cleanup_failed=0`。

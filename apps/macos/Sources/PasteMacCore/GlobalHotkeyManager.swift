@@ -1,5 +1,8 @@
 import Carbon.HIToolbox
 import AppKit
+import struct SwiftUI.EventModifiers
+import struct SwiftUI.KeyEquivalent
+import struct SwiftUI.KeyboardShortcut
 import PasteCoreBridge
 
 extension QuickPasteModifier {
@@ -110,6 +113,22 @@ public struct HotkeyShortcut: Equatable {
         "9": kVK_ANSI_9, "space": kVK_Space, "return": kVK_Return, "tab": kVK_Tab
     ]
 
+    var menuShortcut: KeyboardShortcut? {
+        guard let name = Self.keys.first(where: { UInt32($0.value) == keyCode })?.key else { return nil }
+        let key: KeyEquivalent = switch name {
+        case "space": .space
+        case "return": .return
+        case "tab": .tab
+        default: KeyEquivalent(Character(name))
+        }
+        var flags: EventModifiers = []
+        if modifiers & UInt32(controlKey) != 0 { flags.insert(.control) }
+        if modifiers & UInt32(optionKey) != 0 { flags.insert(.option) }
+        if modifiers & UInt32(shiftKey) != 0 { flags.insert(.shift) }
+        if modifiers & UInt32(cmdKey) != 0 { flags.insert(.command) }
+        return KeyboardShortcut(key, modifiers: flags)
+    }
+
     static func configuration(keyCode: UInt16, flags: NSEvent.ModifierFlags) -> String? {
         guard !flags.isDisjoint(with: [.command, .control, .option]),
               let key = keys.first(where: { $0.value == Int(keyCode) })?.key else { return nil }
@@ -161,7 +180,7 @@ public final class GlobalHotkeyManager {
     private let action: () -> Void
     private var handler: EventHandlerRef?
     private var hotkey: EventHotKeyRef?
-    private var shortcut: HotkeyShortcut?
+    private(set) var shortcut: HotkeyShortcut?
     private(set) var registrationID: EventHotKeyID?
     private static let signature: OSType = 0x50737465 // Pste
     private static var nextID: UInt32 = 0

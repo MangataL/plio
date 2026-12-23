@@ -24,6 +24,7 @@
 
 ## 留证与注意事项
 
+- **补充窗口自动化测试**。运行 `swift test --package-path apps/macos --no-parallel --filter 'MultiSelectionTests|PasteStack|ContentEditorTests'`。其中多选模型检查保持面板时的下一项、末项、按需滚动、搜索及拒绝入队。原生菜单测试检查单选和多选菜单的默认与自定义快捷键。独立窗口测试在分组内连续调用 Stack 动作，检查两个窗口、选中项、队列顺序及纯文本模式保持关闭。该路径不验证真实全局按键和桌面交互。
 - 合成数据使用 [verify 的 target 函数](../scripts/verify)和 [Desktop 的目标协议](../scripts/Desktop.swift)。`copy` 选中并复制粗体文本，`plain` 只改剪贴板，`focus` 清空并聚焦编辑区，`file` 和 `image` 分别写入本轮文件 URL 和 PNG 字节。交互 shell 未导出 `target` 函数。手动发送动作时，以 `dirname "$PLIO_VERIFY_DESKTOP"` 为本轮工作目录，按上述协议将含 `action`、唯一 `id` 和字符串 `value` 的 JSON 原子写入 `A/command.json` 或 `B/command.json`，等对应目标日志出现同一 `id`。`verify fallback` 默认只自动执行原面板降级用例。
 - 对照 `target-A.jsonl`、`target-B.jsonl`、浮窗可访问性树、前台 PID、剪贴板类型和隔离库只读查询。以 B 的 `paste` 回调核对次数、完整正文、格式及附件。单看浮窗或剪贴板标记无法确认交付。
 - 逐键复核时，在测试目标内记录本地 ⌘V 事件。每次自动投递都应紧邻出现 `localDown → paste → localUp`，按下和抬起来自本轮 Plio PID，目标为关键窗口，编辑区有焦点，粘贴可用。普通或手动按键单列。仓库默认目标会记录收件，但不记录这对本地按键事件。缺少按键观测时须注明三事件未核验。

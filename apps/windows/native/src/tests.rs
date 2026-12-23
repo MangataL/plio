@@ -70,6 +70,18 @@ fn edits_round_trip_rtf_and_reject_stale_drafts_without_reordering() {
 }
 
 #[test]
+fn keep_panel_open_after_adding_to_stack_is_opt_in_and_persistent() {
+    let dir = tempfile::tempdir().unwrap();
+    let open = || Bridge::open(dir.path().to_str().unwrap()).unwrap();
+    let key = "keep_panel_open_after_adding_to_stack";
+    let set = |patch| send(&open(), json!({"op":"settings","patch":patch}), &[]);
+    assert_eq!(set(json!({}))[key], false);
+    assert_eq!(set(json!({(key): true}))[key], true);
+    assert_eq!(set(json!({"sound_enabled":true}))[key], true);
+    assert_eq!(set(json!({(key): false}))[key], false);
+}
+
+#[test]
 fn omitted_and_reset_shortcuts_are_distinct() {
     let dir = tempfile::tempdir().unwrap();
     let bridge = Bridge::open(dir.path().to_str().unwrap()).unwrap();

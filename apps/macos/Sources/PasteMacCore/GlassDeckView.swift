@@ -268,6 +268,7 @@ struct GlassDeckView: View {
         ForEach(viewModel.batchActionGroups, id: \.first?.title) { actions in
             ForEach(actions, id: \.title) { action in
                 Button(action.title, role: action.destructive ? .destructive : nil, action: action.perform)
+                    .keyboardShortcut(action.shortcut)
             }
             Divider()
         }

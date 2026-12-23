@@ -112,6 +112,7 @@ public final class PanelViewModel: EngineEventReceiver {
     public private(set) var isPaused: Bool = false
     public private(set) var shortcutDisplay: String = "⇧⌘V"
     public private(set) var quickPasteModifier: QuickPasteModifier = .command
+    private var keepPanelOpenAfterAddingToStack = false
     private(set) var plainTextKey: PlainTextModifier = .shift
     public private(set) var showDuringScreenSharing: Bool = false
     public var hasLoadedOnce: Bool { displayedPage != nil }
@@ -126,6 +127,7 @@ public final class PanelViewModel: EngineEventReceiver {
 
     public var onDismissPanel: () -> Void = {}
     var onVisibilityChanged: (Bool) -> Void = { _ in }
+    var stackShortcut: () -> HotkeyShortcut? = { nil }
     var onAddToStack: ([CardSummary]) -> Bool = { _ in false }
     var onDragOutside: () -> Void = {}
     public var onShowHUD: (HUDNotice) -> Void = { _ in }
@@ -320,6 +322,7 @@ public final class PanelViewModel: EngineEventReceiver {
 
     public func applySettings(_ settings: Settings) {
         shortcutDisplay = HotkeyShortcut.displayString(for: settings.shortcut)
+        keepPanelOpenAfterAddingToStack = settings.keepPanelOpenAfterAddingToStack
         quickPasteModifier = settings.quickPasteModifier
         plainTextKey = settings.plainTextKey
         showDuringScreenSharing = settings.showDuringScreenSharing
@@ -657,8 +660,22 @@ public final class PanelViewModel: EngineEventReceiver {
             selection = selectedCards(matching: selectedCardIDs)
         }
         guard let selection, onAddToStack(selection) else { return }
-        focusState = .hidden
-        onDismissPanel()
+        guard keepPanelOpenAfterAddingToStack else {
+            focusState = .hidden
+            onDismissPanel()
+            return
+        }
+        // A context menu can target a different card from the keyboard selection.
+        advanceAfterStackAddition(from: cardID ?? focusState.selectedCardID)
+    }
+
+    private func advanceAfterStackAddition(from id: String?) {
+        guard let id, let index = cards.firstIndex(where: { $0.id == id }) else { return }
+        let next = cards[min(index + 1, cards.count - 1)].id
+        dispatch(.selectCard(id: next))
+        if let frame = dragCoordinator.cardSlots[next]?.frame, let viewport = dragCoordinator.cardStripViewport,
+           frame.minX >= viewport.minX, frame.maxX <= viewport.maxX { return }
+        scrollToSelection(next)
     }
 
     func pasteSelection(plainText: Bool = false, copyOnly: Bool = false) {

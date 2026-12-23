@@ -166,6 +166,7 @@ public final class AppCoordinator: EngineEventReceiver {
         }
         stack.present = { [weak self] in self?.presentStack() == true }
         stack.showSettings = { [weak self] in self?.onShowSettings() }
+        panelViewModel.stackShortcut = { [stackKeys] in stackKeys.shortcut }
         panelViewModel.onAddToStack = { [weak stack] cards in stack?.add(cards) == true }
         panelViewModel.onVisibilityChanged = { [weak stack] in stack?.panelVisibilityChanged($0) }
         onShowSettings = { [weak self] in self?.showSettings() }
