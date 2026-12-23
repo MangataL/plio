@@ -224,6 +224,7 @@ internal static partial class Program
             "image menu has edit, no plain paste and no permanent delete in history");
         var stackKeys = panel.Host.Registered(Gesture.Stack) ? panel.Host.StackKeys : "";
         Check(Command(unpinned, "加入 Plio Stack").InputGestureText == stackKeys, "single Stack shortcut");
+        Check(Command(unpinned, "预览").InputGestureText == "Space", "preview shortcut while browsing");
         var groups = Command(unpinned, "固定到");
         var popup = OpenChild(groups);
         Picture(popup, "pins-unchecked");

@@ -92,7 +92,7 @@ internal partial class HistoryWindow
             Add("粘贴", () => Deliver());
             if (card.Kind != "image") Add("粘贴为纯文本", () => Deliver(plain: true));
             Add("加入 Plio Stack", AddToStack, stackKeys);
-            Add("预览", TogglePreview);
+            Add("预览", TogglePreview, searching && !browsingResults ? "Ctrl+Space" : "Space");
             if (card.Kind is "files" or "link")
                 Add(card.Kind == "link" ? "在浏览器中打开" : "在资源管理器中显示", () => OpenExternal(card));
             popup.Items.Add(new Separator());

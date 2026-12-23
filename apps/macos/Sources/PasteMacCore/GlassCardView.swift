@@ -557,7 +557,9 @@ struct GlassCardView: View {
         menu.addItem(menuItem("加入 Plio Stack", shortcut: model.stackShortcut()?.menuShortcut) {
             model.addToStack(cardID: card.id)
         })
-        menu.addItem(menuItem("预览") { model.dispatch(.requestPreview(cardID: card.id)) })
+        menu.addItem(menuItem("预览", shortcut: KeyboardShortcut(.space, modifiers: [])) {
+            model.dispatch(.requestPreview(cardID: card.id))
+        })
         if card.kind == .link { menu.addItem(menuItem("在浏览器中打开") { model.openLink(cardID: card.id) }) }
         if card.kind == .files { menu.addItem(menuItem("在 Finder 中显示") { model.revealInFinder(cardID: card.id) }) }
     }

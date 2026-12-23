@@ -115,6 +115,11 @@ struct MultiSelectionTests {
                 windowNumber: view.window?.windowNumber ?? 0, context: nil, eventNumber: 0, clickCount: 1, pressure: 1
             ))
             let menu = try #require(view.menu(for: event))
+            if model.multipleSelection == nil {
+                let preview = try #require(menu.item(withTitle: "预览"))
+                #expect(preview.keyEquivalent == " ")
+                #expect(preview.keyEquivalentModifierMask.isEmpty)
+            }
             let action = menu.indexOfItem(withTitle: "加入 Plio Stack")
             try #require(action >= 0)
             #expect(menu.items[action].keyEquivalent == key)
